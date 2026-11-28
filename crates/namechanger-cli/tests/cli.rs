@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
 use namechanger_core::{Composer, Context, NoMetadata, Preset, build_plan};
-use namechanger_fs::{ApplyOptions, ImportOptions, Journal, folder, import};
+use namechanger_fs::{ApplyOptions, ImportOptions, Journal, NamingSettings, folder, import};
 use namechanger_meta::CancelToken;
 use tempfile::TempDir;
 use xtask::fixtures::{Set, generate};
@@ -303,6 +303,66 @@ fn presets_import_list_show_export() {
         &sandbox.dir("media"),
     ]);
     assert_eq!(by_name.status.code(), Some(0), "{}", stderr(&by_name));
+}
+
+#[test]
+fn the_double_extensions_of_the_app_settings_apply() {
+    let sandbox = Sandbox::new();
+    let folder_path = sandbox.data.with_file_name("extensions");
+    fs::create_dir_all(&folder_path).unwrap();
+    fs::write(folder_path.join("Show.nfo.txt"), "x").unwrap();
+    let preset = sandbox.data.with_file_name("upper.toml");
+    fs::write(
+        &preset,
+        "schema = 1\n\n[[part]]\nkind = \"original\"\n\n[[part]]\nkind = \"extension\"\nmode = \"keep\"\n\n[[part.change]]\nkind = \"transform\"\ncase = \"upper\"\n",
+    )
+    .unwrap();
+    let rename = || {
+        let output = sandbox.run(&[
+            "rename",
+            "-p",
+            preset.to_str().unwrap(),
+            folder_path.to_str().unwrap(),
+        ]);
+        assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+        stdout(&output)
+    };
+    assert!(rename().contains("-> Show.nfo.TXT"));
+
+    // The file the app writes: its own keys next to the shared list.
+    fs::create_dir_all(&sandbox.data).unwrap();
+    fs::write(
+        sandbox.data.join("settings.toml"),
+        "theme = \"dark\"\naccent = \"lime\"\ndouble_extensions = [\"nfo.txt\"]\n\n[import]\nhidden = true\n",
+    )
+    .unwrap();
+    let file = folder_path.join("Show.nfo.txt");
+    let items = vec![item(&file)];
+    let folders = [(folder_path.clone(), folder(&folder_path).unwrap())].into();
+    let mut context = Context::new(jiff::Timestamp::now(), jiff::tz::TimeZone::UTC);
+    context.extensions.double = NamingSettings::load(&sandbox.data)
+        .unwrap()
+        .double_extensions;
+    let rules = Preset::from_toml(&fs::read_to_string(&preset).unwrap())
+        .unwrap()
+        .rules;
+    let app = Composer::new(&rules).preview(&items, &NoMetadata, &folders, &context);
+    assert_eq!(app[0].name(), "Show.NFO.TXT");
+    assert!(rename().contains("-> Show.NFO.TXT"));
+}
+
+/// One file as the import reads it.
+fn item(path: &Path) -> namechanger_core::Item {
+    let mut items = Vec::new();
+    import(
+        &[path],
+        ImportOptions::default(),
+        &mut HashSet::new(),
+        &CancelToken::new(),
+        |batch| items.extend(batch),
+    )
+    .unwrap();
+    items.remove(0)
 }
 
 #[test]

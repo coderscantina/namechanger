@@ -6,8 +6,6 @@
 //! Keys: up and down choose a preset, Enter applies it (or saves, when the name field holds
 //! text), F2 renames it, Escape closes.
 
-pub mod store;
-
 use std::path::PathBuf;
 
 use gpui::{
@@ -19,10 +17,10 @@ use gpui_component::input::{Input, InputEvent, InputState};
 use gpui_component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_component::{Disableable, Icon, Sizable};
 use namechanger_core::{Preset, RuleList};
+use namechanger_fs::presets::{self as store, Saved};
 
 use crate::i18n::{self, Key, Language};
 use crate::theme::{self, ICON_SM, RADIUS, TEXT_SM};
-use store::Saved;
 
 actions!(presets, [TogglePresets, RenamePreset]);
 
@@ -243,11 +241,8 @@ impl PresetPanel {
         };
         let language = i18n::language(cx);
         let base = language.fill(Key::PresetCopyName, &[("name", &saved.name)]);
-        let name = store::free_name(&folder, &base);
-        let path = saved.path.clone();
-        if let Some(preset) = self.report(store::read(&path))
-            && let Some(path) = self.report(store::save(&folder, &name, &preset.rules))
-        {
+        let source = saved.path.clone();
+        if let Some(path) = self.report(store::duplicate(&folder, &source, &base)) {
             self.reload();
             self.chosen = self.saved.iter().position(|saved| saved.path == path);
         }
@@ -314,7 +309,7 @@ impl PresetPanel {
                 let _ = this.update(cx, |this, cx| {
                     let mut last = None;
                     for path in paths {
-                        if let Some(name) = this.report(store::import(&folder, &path)) {
+                        if let Some((name, _)) = this.report(store::import(&folder, &path, true)) {
                             last = Some(name);
                         }
                     }

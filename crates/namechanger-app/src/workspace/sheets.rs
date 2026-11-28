@@ -112,6 +112,7 @@ impl Workspace {
         let p = theme::tokens(cx).p;
         let language = i18n::language(cx);
         let settings = &self.settings;
+        let naming = &settings.naming;
         let section = |title: Key, body: AnyElement| {
             div()
                 .flex()
@@ -224,7 +225,7 @@ impl Workspace {
             .items_center()
             .gap_1p5()
             .children(
-                settings
+                naming
                     .double_extensions
                     .iter()
                     .enumerate()
@@ -253,7 +254,8 @@ impl Workspace {
                                             let extension = extension.clone();
                                             this.change_settings(
                                                 |s| {
-                                                    s.double_extensions
+                                                    s.naming
+                                                        .double_extensions
                                                         .retain(|other| *other != extension)
                                                 },
                                                 window,

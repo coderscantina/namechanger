@@ -1,6 +1,6 @@
-//! Saved presets in `<data dir>/presets/<slug>.toml`, one file per preset, the layout the CLI
-//! reads and writes (`crates/namechanger-cli/src/presets.rs`): the same slug, the same folder.
-//! Every call reads the folder afresh, so presets the CLI saved show up.
+//! Saved presets in `<data dir>/presets/<slug>.toml`, one file per preset, shared by the app
+//! and the CLI. Every call reads the folder afresh, so presets one of them saved show up in the
+//! other.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -23,6 +23,9 @@ pub enum StoreError {
     Io { path: PathBuf, source: io::Error },
     #[error("{}: {message}", path.display())]
     Invalid { path: PathBuf, message: String },
+    /// [`import`] without `replace` found a preset of the same name.
+    #[error("{} exists", path.display())]
+    Exists { path: PathBuf },
 }
 
 fn io_error(path: &Path) -> impl FnOnce(io::Error) -> StoreError + '_ {
@@ -85,7 +88,7 @@ pub fn read(path: &Path) -> Result<Preset, StoreError> {
 /// Saves `rules` as `name`, replacing a preset of the same file name. Returns its path.
 pub fn save(folder: &Path, name: &str, rules: &RuleList) -> Result<PathBuf, StoreError> {
     std::fs::create_dir_all(folder).map_err(io_error(folder))?;
-    let path = folder.join(format!("{}.toml", slug(name)));
+    let path = path_of(folder, name);
     let preset = Preset {
         name: name.to_owned(),
         rules: rules.clone(),
@@ -103,6 +106,13 @@ pub fn rename(folder: &Path, path: &Path, name: &str) -> Result<PathBuf, StoreEr
         std::fs::remove_file(path).map_err(io_error(path))?;
     }
     Ok(target)
+}
+
+/// Saves a copy of the preset at `path` under `base`, or `base 2`, `base 3`, ... whichever is
+/// free. Returns the copy's path.
+pub fn duplicate(folder: &Path, path: &Path, base: &str) -> Result<PathBuf, StoreError> {
+    let preset = read(path)?;
+    save(folder, &free_name(folder, base), &preset.rules)
 }
 
 /// Removes the preset at `path` and returns its file contents, so the delete can be undone
@@ -127,8 +137,8 @@ pub fn export(path: &Path, preset: &Preset) -> Result<(), StoreError> {
 }
 
 /// Copies a preset file into the folder under its `name`, or the file stem when it has none.
-/// Returns the saved name.
-pub fn import(folder: &Path, file: &Path) -> Result<String, StoreError> {
+/// A preset of the same name is replaced only with `replace`. Returns the saved name and path.
+pub fn import(folder: &Path, file: &Path, replace: bool) -> Result<(String, PathBuf), StoreError> {
     let mut preset = read(file)?;
     if preset.name.is_empty() {
         preset.name = file
@@ -136,13 +146,18 @@ pub fn import(folder: &Path, file: &Path) -> Result<String, StoreError> {
             .map(|stem| stem.to_string_lossy().into_owned())
             .unwrap_or_else(|| "preset".to_owned());
     }
-    save(folder, &preset.name, &preset.rules)?;
-    Ok(preset.name)
+    if !replace && exists(folder, &preset.name, None) {
+        return Err(StoreError::Exists {
+            path: path_of(folder, &preset.name),
+        });
+    }
+    let path = save(folder, &preset.name, &preset.rules)?;
+    Ok((preset.name, path))
 }
 
 /// `base`, or `base 2`, `base 3`, ... whichever has no file in `folder` yet.
 pub fn free_name(folder: &Path, base: &str) -> String {
-    let taken = |name: &str| folder.join(format!("{}.toml", slug(name))).exists();
+    let taken = |name: &str| path_of(folder, name).exists();
     if !taken(base) {
         return base.to_owned();
     }
@@ -154,12 +169,17 @@ pub fn free_name(folder: &Path, base: &str) -> String {
 
 /// Whether a preset of this name would replace the file at a path other than `except`.
 pub fn exists(folder: &Path, name: &str, except: Option<&Path>) -> bool {
-    let path = folder.join(format!("{}.toml", slug(name)));
+    let path = path_of(folder, name);
     path.exists() && except != Some(path.as_path())
 }
 
-/// The file name for a preset name, as the CLI makes it: lowercase letters and digits, runs of
-/// anything else become one `-`.
+/// Where a preset of this name is saved in `folder`.
+pub fn path_of(folder: &Path, name: &str) -> PathBuf {
+    folder.join(format!("{}.toml", slug(name)))
+}
+
+/// The file name for a preset name: lowercase letters and digits, runs of anything else become
+/// one `-`.
 pub fn slug(name: &str) -> String {
     let mut slug = String::new();
     for c in name.chars() {
@@ -192,7 +212,7 @@ mod tests {
     }
 
     #[test]
-    fn slugs_match_the_cli() {
+    fn slugs_fold_case_and_punctuation() {
         assert_eq!(slug("Photos by date"), "photos-by-date");
         assert_eq!(slug("  Ärger & Co. "), "ärger-co");
         assert_eq!(slug("!!!"), "preset");
@@ -234,8 +254,11 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         let folder = folder(dir.path());
         assert_eq!(free_name(&folder, "Trip copy"), "Trip copy");
-        save(&folder, "Trip copy", &rules("a")).expect("save");
+        let trip = save(&folder, "Trip", &rules("a")).expect("save");
+        duplicate(&folder, &trip, "Trip copy").expect("duplicate");
         assert_eq!(free_name(&folder, "Trip copy"), "Trip copy 2");
+        let copy = duplicate(&folder, &trip, "Trip copy").expect("duplicate");
+        assert_eq!(read(&copy).expect("read").name, "Trip copy 2");
         assert!(exists(&folder, "trip COPY", None));
         assert!(!exists(
             &folder,
@@ -257,10 +280,14 @@ mod tests {
             },
         )
         .expect("export");
-        assert_eq!(import(&folder, &file).expect("import"), "Shared one");
-        assert_eq!(
-            read(&folder.join("shared-one.toml")).expect("read").rules,
-            rules("x")
-        );
+        let (name, path) = import(&folder, &file, false).expect("import");
+        assert_eq!(name, "Shared one");
+        assert_eq!(path, folder.join("shared-one.toml"));
+        assert_eq!(read(&path).expect("read").rules, rules("x"));
+        assert!(matches!(
+            import(&folder, &file, false),
+            Err(StoreError::Exists { .. })
+        ));
+        import(&folder, &file, true).expect("replace");
     }
 }
