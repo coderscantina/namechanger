@@ -1,5 +1,6 @@
 //! A control channel for agents and evidence scripts: with `NAMECHANGER_CONTROL=1` the app
-//! listens on the Unix socket `$TMPDIR/namechanger-<pid>.sock` (user only, removed on quit).
+//! listens on the Unix socket `$TMPDIR/namechanger-<pid>.sock` (user only, removed on quit), or
+//! `/tmp/namechanger-<uid>-<pid>.sock` when the first is too long for a socket address.
 //! Each line is one JSON request, answered by one JSON line, `{"ok":true,...}` or
 //! `{"ok":false,"error":"..."}`. A line that is not a known request closes the connection.
 //!
@@ -108,7 +109,9 @@ pub fn enabled() -> bool {
 
 /// Listens on the socket until the app quits. Prints the socket path, or why it could not open.
 pub fn listen(cx: &mut App) {
-    let path = std::env::temp_dir().join(format!("namechanger-{}.sock", std::process::id()));
+    // SAFETY: getuid has no preconditions and cannot fail.
+    let uid = unsafe { libc::getuid() };
+    let path = socket_path(&std::env::temp_dir(), uid, std::process::id());
     let listener = match bind(&path) {
         Ok(listener) => listener,
         Err(error) => {
@@ -137,6 +140,20 @@ pub fn listen(cx: &mut App) {
         }
     })
     .detach();
+}
+
+/// The longest socket path macOS takes is 103 bytes, plus the terminating NUL.
+const SUN_PATH: usize = 104;
+
+/// `<temp>/namechanger-<pid>.sock`, or `/tmp/namechanger-<uid>-<pid>.sock` when that does not
+/// fit in a socket address.
+fn socket_path(temp: &Path, uid: u32, pid: u32) -> PathBuf {
+    let path = temp.join(format!("namechanger-{pid}.sock"));
+    if path.as_os_str().len() < SUN_PATH {
+        path
+    } else {
+        PathBuf::from(format!("/tmp/namechanger-{uid}-{pid}.sock"))
+    }
 }
 
 fn bind(path: &Path) -> std::io::Result<UnixListener> {
@@ -570,5 +587,21 @@ mod native {
         let mut command = Command::new("import");
         command.args(["-window", &format!("0x{xid:x}")]).arg(path);
         run_capture(command, path)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_long_temp_dir_falls_back_to_tmp() {
+        let short = socket_path(Path::new("/var/folders/ab/T"), 501, 42);
+        assert_eq!(short, Path::new("/var/folders/ab/T/namechanger-42.sock"));
+        let long = Path::new("/").join("x".repeat(90));
+        assert_eq!(
+            socket_path(&long, 501, 42),
+            Path::new("/tmp/namechanger-501-42.sock")
+        );
     }
 }

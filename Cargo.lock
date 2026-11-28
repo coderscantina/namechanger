@@ -3953,6 +3953,7 @@ dependencies = [
  "gpui-pre",
  "gpui-pre-platform",
  "jiff",
+ "libc",
  "namechanger-core",
  "namechanger-fs",
  "namechanger-meta",

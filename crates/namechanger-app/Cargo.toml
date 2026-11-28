@@ -26,6 +26,8 @@ regex = { workspace = true }
 thiserror = { workspace = true }
 # Settings in the data dir.
 toml = { workspace = true }
+# getuid for the control socket's fallback path. Already in the tree through std's deps.
+libc = "0.2.191"
 # Hands paths the system opens in the app, from callbacks without an `App`, to the main thread.
 async-channel = "2.5"
 
