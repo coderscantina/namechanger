@@ -61,7 +61,12 @@ pub fn measure(app: &Path) -> Result<Vec<Record>> {
         run.quit();
     }
 
-    let binary = app.display().to_string();
+    let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(2);
+    let binary = workspace
+        .and_then(|workspace| app.strip_prefix(workspace).ok())
+        .unwrap_or(app)
+        .display()
+        .to_string();
     Ok(vec![
         Record::new("cold_start", median(starts), "ms")
             .target(300.)
