@@ -79,3 +79,29 @@ Looked at and fixed during the run: the sheets let clicks through to the list (n
 - **Meta / fs**: the kind filter maps `FileField::Kind` (a UTI) to a kind; the concurrent change that makes the Kind part a readable name has to keep `namechanger_fs::filter` classifying by the UTI (or give it another field).
 - The ⌘K palette's chosen row uses `selected`, which does not show on the overlay in dark mode; it could use `chosen` like the presets popover.
 - The Apply bar keeps the last result ("Put back 65 old names") until the next action replaces it. A fade after a while would read calmer.
+
+## Library polish
+
+Branch `task/polish-libs`, from `9c0eb1b`, commits `c90b539` to `3f35aab`. Apple M1 Pro 32 GB, macOS 27.2.1 (not the M1 Air floor machine), Rust 1.100.0, ffmpeg 8 from Homebrew. Own target dir `~/.cache/namechanger-target-libs`, since the app worktree changes the same crates.
+
+What changed:
+
+- **One preset store** in `namechanger_fs::presets` (list, read, save, rename, duplicate, delete and restore, import, export, `free_name`, `exists`, `path_of`, `slug`). The app's `presets/store.rs` moved there; the CLI's copy of slug, list and import is gone. `import(folder, file, replace)` refuses an existing name with `StoreError::Exists` unless `replace`; the app passes `true` as before, the CLI passes `--force`.
+- **Naming settings** in `namechanger_fs::NamingSettings` (`double_extensions`), read from `<data dir>/settings.toml` with every other key ignored. The app flattens it into its `Settings` (`settings.naming.double_extensions`), so the file layout is unchanged. The CLI applies the list to the compose context, so a preset gives the same names in both; a settings file that does not parse is an error in the CLI.
+- **Recovery progress**: `EntryState::Interrupted { done }`, the entry's items that had a rename run, worked out from where the files are now (the same scan `Journal::recover` uses, so it counts past the last written `done` line). The recovery sheet says "NameChanger stopped on {date} after renaming {done} of {count} files" (en and de, the plural strings; the one-file strings are unchanged), the CLI "apply <id> (65 items) was interrupted after 40 of 65 items". I counted items, not plan steps: a temp hop makes two steps of one file, and the sheet already speaks of files.
+- **`Journal::redo(id, options)`**: with an id it redoes that undo while it is redoable, else `Error::NotRedoable`. The app's own history check in `workspace/reverse.rs` is gone; `NotRedoable` maps to the "history changed" message it showed before. That edit is outside my modules (two arms and the error mapping), made because the signature change touched the same lines anyway.
+- **Metadata cache**: keyed by file identity alone, with the size and mtime the values were read at. An entry whose size or mtime no longer match is replaced on the next read instead of a second entry piling up beside it. `Meta::clear` empties it; the app calls it in `reimport` (one line in `workspace/mod.rs`). I picked clear over a size bound: a bound needs eviction for no case the app has, and between imports the cache holds one entry per file the user imported.
+- **Smart Extract `version`**: a match that is a date the `date` pattern finds is skipped unless it starts with `v`. `09.01.2024`, `12.31.2024` and `01.02.24` are no versions; `v2024.09.01` and `1.31.2024` (no valid date) still are. `9.1.2024` is still a version, since Reformat Date does not read single-digit days either.
+- **Movie dates**: `taken` for MP4 and MOV prefers `com.apple.quicktime.creationdate` from `moov/meta` (QuickTime layout, no version and flags) or `moov/udta/meta` (where ffmpeg writes it, with version and flags), read as `+0200`, `+02:00` or `Z`, then the `mvhd` time. Only `mvhd`, `meta` and `udta` boxes up to 1 MiB are read into memory; the rest are skipped by seeking as before.
+- **Control socket**: `$TMPDIR/namechanger-<pid>.sock`, or `/tmp/namechanger-<uid>-<pid>.sock` when the first is 104 bytes or longer. The app now depends on `libc` (already in the tree) for `getuid`.
+
+Commands and results:
+
+- `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`: clean. `cargo test --workspace`: 186 passed, 1 ignored (the APFS image test). `cargo xtask locales`: same keys in en and de.
+- New tests: `presets` (duplicate counts up, import refuses then replaces), `settings` in fs (the app's file shape, a bad value), the app's `settings` round trip read back by `NamingSettings::load`, `cli::the_double_extensions_of_the_app_settings_apply` (the binary gives `Show.nfo.TXT` by default and `Show.NFO.TXT` once the app's `settings.toml` lists `nfo.txt`, matching an in-process compose with the same settings), the CLI recovery message ("1 of 2 items"), `recovery` (the 10k crash reports the 6,173 items its first 12,345 steps touched), `apply` (redo by id, then `NotRedoable` for the same id), `fixtures::a_changed_file_replaces_its_cache_entry` and `clear` in the cache test, the version rows in `smart`, `exif::apple_meta_without_version_flags`, `exif::apple_dates_take_either_offset_form`, `fixtures::movie_dates_prefer_apples_creation_date_over_mvhd` (ffmpeg makes `.mov` and `.mp4` with and without the Apple key; skips with a note when ffmpeg is missing), `control::a_long_temp_dir_falls_back_to_tmp`.
+
+Not verified:
+
+- Linux: not built or run. Nothing here branches on the platform; `getuid` and the 104-byte check apply there too (Linux allows 108, so the fallback kicks in slightly early).
+- A movie straight from an iPhone: the QuickTime `meta` layout is covered by a hand-built box, not a real camera file.
+- The recovery sheet and the redo path were not driven in the running app; the strings and the journal calls behind them are tested.
