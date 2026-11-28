@@ -10,7 +10,9 @@ impl FieldSet {
     pub(crate) const EXIF: Self = Self::range(0, 10);
     pub(crate) const AUDIO: Self = Self::range(10, 8);
     pub(crate) const PDF: Self = Self::range(18, 5);
-    pub(crate) const FILE: Self = Self::range(23, 5);
+    pub(crate) const FILE: Self = Self::range(23, 5).union(Self::range(33, 1));
+    /// Both come from one type lookup.
+    pub(crate) const KIND: Self = Self(1 << 24 | 1 << 33);
 
     const fn range(start: u32, len: u32) -> Self {
         Self(((1 << len) - 1) << start)
@@ -96,6 +98,7 @@ fn index(field: Field) -> u32 {
             HashAlgorithm::Sha512 => 31,
             HashAlgorithm::Crc32 => 32,
         },
+        Field::TypeId => 33,
     }
 }
 

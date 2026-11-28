@@ -78,3 +78,9 @@ Converted from the fixtures with `sips` and `ffmpeg` 8 into a scratch dir and re
 ## Follow-up: readable kind name
 
 `FileField::Kind` still holds the type identifier (`com.adobe.pdf`, `application/pdf`), because the kind filter in `namechanger-fs` maps from it and core's `Field` and `Value` types stay as they are. `namechanger_meta::kind_name(identifier: &str) -> String` turns it into the name people read. On macOS it asks `UTType` for `localizedDescription`, which follows the system language ("PDF document", "PDF-Dokument"); types without a description (unknown extensions are dynamic types) give "Document", as Finder does. On Linux it uses a small table of common MIME types, else the MIME subtype. Tests cover pdf, jpeg, folder and an unknown type; the Linux table test has not run on Linux (see above).
+
+## Follow-up: kind outputs the readable name
+
+The File Metadata part with `field = "kind"` printed the identifier. It now prints the readable name. Core's `Field` gained `Field::TypeId` for the identifier; `FileField::Kind` returns `kind_name(identifier)`. `Meta` fills both from one lookup and caches both (the `FieldSet::KIND` pair). `FileField` is unchanged, so presets cannot name `TypeId`. The fs kind filter (`kind_of`, `filter_fields`) requests `Field::TypeId`. The inspector already lists `FileField::Kind`, so it shows the readable name without calling `kind_name`.
+
+Checks on macOS 27.2.1 (Apple M1 Pro): `cargo +1.100.0 fmt --all --check`, `clippy --workspace --all-targets -- -D warnings`, `test --workspace` all pass. `kind_is_the_readable_name_of_the_type_identifier` asserts the PDF fixture's kind contains "PDF"; `file_fields_for_a_file_and_a_folder` asserts `Field::TypeId` is `public.jpeg` and `public.folder`. The Linux path is unverified (see above).

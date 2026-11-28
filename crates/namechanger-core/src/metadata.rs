@@ -15,6 +15,9 @@ pub enum Field {
     File(FileField),
     /// Hex digest of the file contents.
     Hash(HashAlgorithm),
+    /// The type identifier behind `file.kind` (a UTI on macOS, a MIME type on Linux). Text. The
+    /// kind filter maps from it. Presets cannot name it; `FileField::Kind` is the readable name.
+    TypeId,
 }
 
 /// Values: `taken` is a timestamp, `camera_make`, `camera_model` and `lens_model` are text,
@@ -59,7 +62,7 @@ pub enum PdfField {
     Pages,
 }
 
-/// Values: `size` is a number of bytes, `kind` text, the dates timestamps.
+/// Values: `size` is a number of bytes, `kind` the readable, localized name as text ("PDF document"), the dates timestamps.
 /// `added` is macOS only and missing on Linux.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

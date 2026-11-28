@@ -115,6 +115,7 @@ pub fn label(field: Field) -> Key {
             HashAlgorithm::Sha512 => Key::FieldSha512,
             HashAlgorithm::Crc32 => Key::FieldCrc32,
         },
+        Field::TypeId => Key::FieldKind,
     }
 }
 
