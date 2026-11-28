@@ -16,3 +16,11 @@ namechanger-core = { workspace = true }
 namechanger-meta = { workspace = true }
 namechanger-fs = { workspace = true }
 clap = { workspace = true }
+jiff = { workspace = true }
+regex = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+xtask = { path = "../xtask" }
+tempfile = { workspace = true }

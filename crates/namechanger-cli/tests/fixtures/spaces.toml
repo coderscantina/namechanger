@@ -1,0 +1,17 @@
+schema = 1
+name = "Spaces"
+
+[[part]]
+kind = "original"
+
+[[part.change]]
+kind = "find_replace"
+find = "_"
+replace = " "
+occurrence = "all"
+
+[[part.change]]
+kind = "find_replace"
+find = "-"
+replace = " "
+occurrence = "all"

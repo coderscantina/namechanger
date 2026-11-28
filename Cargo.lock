@@ -3965,9 +3965,15 @@ name = "namechanger-cli"
 version = "0.0.0"
 dependencies = [
  "clap",
+ "jiff",
  "namechanger-core",
  "namechanger-fs",
  "namechanger-meta",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "xtask",
 ]
 
 [[package]]
