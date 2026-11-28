@@ -446,15 +446,11 @@ impl RuleEditor {
                 .text_color(p.muted)
                 .child(language.text(Key::SampleNone)),
         };
+        // A part's summary names what it shows; a change's often only its effect.
         let kind = self
             .rules
-            .part(id)
-            .map(|part| summary::part_name(&part.kind))
-            .or_else(|| {
-                self.rules
-                    .change(id)
-                    .map(|change| summary::change_name(&change.kind))
-            });
+            .change(id)
+            .map(|change| summary::change_name(&change.kind));
         div()
             .p_3()
             .flex()
@@ -1545,7 +1541,7 @@ impl RuleEditor {
                     .child(language.text(Key::ScanNone))
             });
         let scan_button = Button::new(("scan", id))
-            .outline()
+            .ghost()
             .small()
             .icon(Icon::empty().path(theme::icon("search")))
             .label(language.text(Key::ScanButton))
@@ -1556,20 +1552,15 @@ impl RuleEditor {
             .gap_2()
             .child(
                 div()
-                    .flex()
-                    .items_center()
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_size(TEXT_SM)
-                            .text_color(p.muted)
-                            .child(language.text(Key::ParamReadAs)),
-                    )
-                    .child(scan_button),
+                    .text_size(TEXT_SM)
+                    .text_color(p.muted)
+                    .child(language.text(Key::ParamReadAs)),
             )
             .child(div().flex().flex_wrap().gap_1().children(chips))
             .children(ambiguous)
             .children(nothing)
+            // On its own line, so the longest translation never crowds the label.
+            .child(div().flex().child(scan_button))
             .into_any_element()
     }
 }

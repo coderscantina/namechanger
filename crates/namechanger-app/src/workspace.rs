@@ -1342,6 +1342,7 @@ impl Workspace {
             "rules": rules,
             "names": names,
             "paths": paths,
+            "selected": self.files.read(cx).selected(),
             "errors": errors,
             "rows": editor.control_rows(),
         })

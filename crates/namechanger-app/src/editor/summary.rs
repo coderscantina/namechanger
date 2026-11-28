@@ -8,28 +8,11 @@ use namechanger_core::rules::{
 };
 use namechanger_core::{ChangeKind, Field, PartKind};
 
-use super::catalog::{ChangeKindId, PartKindId};
+use super::catalog::ChangeKindId;
 use crate::fields;
 use crate::i18n::{Key, Language};
 
-/// The kind's name as the editor heads its form.
-pub fn part_name(kind: &PartKind) -> Key {
-    match kind {
-        PartKind::Text(_) => PartKindId::Text.name(),
-        PartKind::Original => Key::RuleOriginal,
-        PartKind::Date(_) => PartKindId::Date.name(),
-        PartKind::Serializer(_) => PartKindId::Serializer.name(),
-        PartKind::Exif(_) => PartKindId::Exif.name(),
-        PartKind::Audio(_) => PartKindId::Audio.name(),
-        PartKind::Pdf(_) => PartKindId::Pdf.name(),
-        PartKind::File(_) => PartKindId::File.name(),
-        PartKind::SmartExtract(_) => PartKindId::SmartExtract.name(),
-        PartKind::Hash(_) => PartKindId::Hash.name(),
-        PartKind::PathComponent(_) => PartKindId::PathComponent.name(),
-        PartKind::Extension(_) => Key::RuleExtension,
-    }
-}
-
+/// The kind's name as the editor heads a change's form.
 pub fn change_name(kind: &ChangeKind) -> Key {
     match kind {
         ChangeKind::FindReplace(_) => ChangeKindId::FindReplace.name(),

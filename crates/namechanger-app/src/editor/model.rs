@@ -651,7 +651,7 @@ impl Rules {
     /// The list that composes only what `id` produces, up to and including it: a part with its
     /// changes up to `id`, or the whole stem with the Whole name changes up to `id`. The
     /// extension is removed so the stem is the name, except for rows of the Extension part,
-    /// whose list keeps nothing but the extension.
+    /// whose list shows the original stem with the changed extension.
     pub fn sample(&self, id: RowId) -> Option<RuleList> {
         let remove = || {
             Part::new(PartKind::Extension(ExtensionPart {
@@ -680,10 +680,8 @@ impl Rules {
                     Place::Change { change, .. } => Some(change),
                     _ => None,
                 };
-                let mut ext = part_list(index, upto);
-                ext.enabled = true;
                 RuleList {
-                    parts: vec![ext],
+                    parts: vec![Part::new(PartKind::Original), part_list(index, upto)],
                     whole: Vec::new(),
                 }
             }

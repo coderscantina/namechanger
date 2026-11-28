@@ -252,7 +252,6 @@ embedded!(
     "chevron-down",
     "close",
     "folder",
-    "grip",
     "help",
     "more",
     "plus",

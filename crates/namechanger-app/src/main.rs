@@ -3,7 +3,7 @@
 //! - `namechanger-app [PATH...]` opens a window and imports the paths, as a drop would.
 //! - `NAMECHANGER_CONTROL=1` opens the control socket, see [`control`].
 //! - `NAMECHANGER_TIMING=1` prints when the first frame is painted and, for every keystroke in
-//!   the Text input, how long the compose took and when the frame showing it was painted, as
+//!   a rule edit, how long the compose took and when the frame showing it was painted, as
 //!   `timing:` lines on stderr.
 
 mod batch;

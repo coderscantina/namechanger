@@ -14,7 +14,8 @@
 //!   event at a point in the window (`down`, `move` with the left button held, `up`). Send a
 //!   drag as separate requests with a short pause between them, so a frame draws in between.
 //! - `{"request":"state","window":ID}`: the main window's rule list as preset TOML (`rules`),
-//!   the new name of every shown row (`names`) and its path (`paths`), the rule errors
+//!   the new name of every shown row (`names`) and its path (`paths`), the selected row's
+//!   index (`selected`), the rule errors
 //!   (`errors`) and the rule rows
 //!   in display order with their depth (`rows`).
 //! - `{"request":"resize","window":ID,"width":1440,"height":900}`: sets the window's content
@@ -202,15 +203,25 @@ fn handle(Job { request, reply }: Job, cx: &mut App) {
             x,
             y,
             clicks,
-        } => in_window(window, cx, |window, cx| {
-            mouse(
-                kind,
-                gpui::point(gpui::px(x), gpui::px(y)),
-                clicks,
-                window,
-                cx,
-            )
-        }),
+        } => {
+            // Listeners for a drag in progress are registered when a frame paints, and an
+            // inactive window paints rarely, so the window draws before each event.
+            let target = in_window(window, cx, |window, _| native::Target::of(window));
+            cx.spawn(async move |cx| {
+                if let Ok(Ok(target)) = &target {
+                    target.draw_now();
+                }
+                let position = gpui::point(gpui::px(x), gpui::px(y));
+                let done = cx.update(|cx| {
+                    in_window(window, cx, |window, cx| {
+                        mouse(kind, position, clicks, window, cx)
+                    })
+                });
+                let _ = reply.send(done);
+            })
+            .detach();
+            return;
+        }
         Request::State { window } => in_window(window, cx, |window, cx| {
             let root = window.root::<Root>().flatten();
             root.and_then(|root| {
