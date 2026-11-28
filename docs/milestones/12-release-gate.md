@@ -10,7 +10,7 @@ Requires every other milestone. Release owns `release.sh`, `.github/workflows/re
 
 ## Work
 
-1. `release.sh` from Shot Studio: main only, clean tree, CalVer, `cargo update --workspace`, licenses, gitmoji CHANGELOG section, `🔖 release X` commit, tag `vX-<sha>`, never pushes, prints the push command ([0007](../decisions/0007-platforms-license-distribution.md)).
+1. `release.sh` from Shot Studio: main only, clean tree, CalVer, `cargo update --workspace`, licenses, gitmoji CHANGELOG section, `🔖 release X` commit, tag `vX`, never pushes, prints the push command ([0007](../decisions/0007-platforms-license-distribution.md)).
 2. The Release workflow: tag check, wait for CI, macOS job signing and notarizing with the org secrets, Linux jobs building tarballs and AppImages, a GitHub release with notes from the CHANGELOG, cask values printed for the tap.
 3. `cargo xtask bench` measuring every [target](../technical-briefing.md#targets) and writing JSON lines.
 4. An end-to-end run per platform on a fresh copy of the demo tree: import recursively, filter, build the photo, music and document presets from the rule model examples, apply, quit, relaunch, undo, CLI undo of a CLI apply.

@@ -1,23 +1,17 @@
 # Copy to Casks/namechanger.rb in coderscantina/homebrew-tap. After each release, set version
 # and sha256 from the release workflow's run summary.
 cask "namechanger" do
-  version "26.11.28,0000000"
+  version "26.11.28"
   sha256 "0000000000000000000000000000000000000000000000000000000000000000"
 
-  url "https://github.com/coderscantina/namechanger/releases/download/v#{version.csv.first}-#{version.csv.second}/NameChanger-#{version.csv.first}.dmg"
+  url "https://github.com/coderscantina/namechanger/releases/download/v#{version}/NameChanger-#{version}.dmg"
   name "NameChanger"
   desc "Batch file renamer with a rule list that reads like the name it builds"
   homepage "https://github.com/coderscantina/namechanger"
 
   livecheck do
     url :url
-    regex(/^v(\d+(?:\.\d+)+)-(\h+)$/i)
-    strategy :github_latest do |json, regex|
-      match = json["tag_name"]&.match(regex)
-      next if match.blank?
-
-      "#{match[1]},#{match[2]}"
-    end
+    strategy :github_latest
   end
 
   depends_on arch: :arm64

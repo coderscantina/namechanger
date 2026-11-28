@@ -2,7 +2,7 @@
 # Cuts a release from main: sets today's CalVer version (YY.M.D) in Cargo.toml, runs
 # `cargo update --workspace`, regenerates the third-party licenses, turns CHANGELOG.md's
 # "## Unreleased" section into the version's section with the gitmoji commits since the last
-# tag below it, commits "🔖 release YY.M.D" and tags vYY.M.D-<short commit>. It never pushes:
+# tag below it, commits "🔖 release YY.M.D" and tags vYY.M.D. It never pushes:
 # it prints the push command. Pushing main and the tag together starts
 # .github/workflows/release.yml, which waits for CI on the release commit and publishes the DMG,
 # the Linux tarballs and the AppImages.
@@ -62,7 +62,7 @@ check() {
 # A second release on the same day is YY.M.D.2, then .3. Cargo takes only semver, so the crate
 # version spells it YY.M.D-2.
 day=$(date +%y.%-m.%-d)
-earlier=$(git tag -l "v$day-*" "v$day.*-*" | wc -l | tr -d ' ')
+earlier=$(git tag -l "v$day" "v$day.*" | wc -l | tr -d ' ')
 if [ "$earlier" -eq 0 ]; then
   version=$day
   crate_version=$day
@@ -70,7 +70,7 @@ else
   version="$day.$((earlier + 1))"
   crate_version="$day-$((earlier + 1))"
 fi
-last_tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*-*' 2>/dev/null || true)
+last_tag=$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)
 # Oldest first, without merges and earlier release commits.
 subjects=$(git log --no-merges --reverse --format='%s' ${last_tag:+"$last_tag"..HEAD} | grep -v '^🔖' || true)
 [ -n "$subjects" ] || fail "nothing to release since ${last_tag:-the first commit}"
@@ -154,7 +154,7 @@ fi
 if $dry_run; then
   echo
   echo "Would release $version (crate version $crate_version) with $commits since ${last_tag:-the first commit}."
-  echo "The tag would be v$version-<short sha of the release commit>, the release commit's parent is $(git rev-parse --short HEAD)."
+  echo "The tag would be v$version, on a release commit whose parent is $(git rev-parse --short HEAD)."
   [ "$problems" -eq 0 ] || echo "$problems check(s) above would stop the release."
   echo
   printf '%s\n' "$section"
@@ -213,7 +213,7 @@ unexpected=$(git status --porcelain --untracked-files=no | grep -v '^M  \|^A  ' 
 [ -z "$unexpected" ] || fail "the release changed files it does not commit:
 $unexpected"
 git commit --quiet -m "🔖 release $version"
-tag="v$version-$(git rev-parse --short HEAD)"
+tag="v$version"
 git rev-parse --verify --quiet "refs/tags/$tag" >/dev/null && fail "tag $tag already exists"
 git tag -a "$tag" -m "$tag"
 

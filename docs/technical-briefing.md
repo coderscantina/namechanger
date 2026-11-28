@@ -105,4 +105,4 @@ Metadata and hash rules have no per-keystroke target: the first read shows progr
 
 ## Release
 
-MIT. macOS 26 or newer on Apple Silicon: signed, notarized DMG on GitHub Releases and a cask in `coderscantina/homebrew-tap`. Linux x64 and arm64, Wayland and X11: tarball and AppImage on GitHub Releases. CalVer `YY.M.D` with tag `vYY.M.D-<sha>`, `release.sh` never pushes. See [0007](decisions/0007-platforms-license-distribution.md).
+MIT. macOS 26 or newer on Apple Silicon: signed, notarized DMG on GitHub Releases and a cask in `coderscantina/homebrew-tap`. Linux x64 and arm64, Wayland and X11: tarball and AppImage on GitHub Releases. CalVer `YY.M.D` with tag `vYY.M.D`, `release.sh` never pushes. See [0007](decisions/0007-platforms-license-distribution.md).

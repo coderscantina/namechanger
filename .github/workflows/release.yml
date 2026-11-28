@@ -1,7 +1,7 @@
 name: Release
 
-# Runs on release tags that `release.sh` creates: vYY.M.D-<short commit>, e.g.
-# v26.11.28-1a2b3c4, or vYY.M.D.N-<short commit> for the Nth release of a day. Waits for CI on
+# Runs on release tags that `release.sh` creates: vYY.M.D, e.g. v26.11.28, or vYY.M.D.N for
+# the Nth release of a day. Waits for CI on
 # the release commit, then builds NameChanger.app and its DMG on Apple Silicon, signed and
 # notarized when the Apple secrets are set (the Coder's Cantina org secrets Shot Studio uses),
 # and the tarball and AppImage on Linux x64 and arm64. One GitHub release carries them all,
@@ -50,17 +50,12 @@ jobs:
         id: version
         run: |
           release="${GITHUB_REF_NAME#v}"
-          version="${release%-*}"
-          sha="${release##*-}"
+          version="$release"
           crate=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
           # A same-day release YY.M.D.N has the crate version YY.M.D-N; release.sh sets both.
           expected=$(printf '%s' "$crate" | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+)$/\1.\2/')
-          if [ "$release" = "$version" ] || [ "$version" != "$expected" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not match v$expected-<short commit>"
-            exit 1
-          fi
-          if [ "$(git rev-parse --short="${#sha}" HEAD)" != "$sha" ]; then
-            echo "::error::tag $GITHUB_REF_NAME does not name its commit $(git rev-parse --short HEAD)"
+          if [ "$version" != "$expected" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match the crate version, expected v$expected"
             exit 1
           fi
           awk -v heading="## $version" '$0 == heading { found = 1; next } found && /^## / { exit } found' \
