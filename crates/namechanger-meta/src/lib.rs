@@ -2,8 +2,9 @@
 //! file metadata and hashes.
 //!
 //! [`Meta`] is the one source for a process. It reads only the field groups a rule list asks
-//! for and caches the values by file identity, size and mtime, so the app and the CLI share it
-//! behind an `Arc`. [`Meta::load`] fills the cache for a batch on a bounded pool with progress
+//! for and caches the values by file identity, one entry per file: an entry whose size or mtime
+//! no longer match is replaced on the next read. The app and the CLI share it behind an `Arc`;
+//! [`Meta::clear`] empties it. [`Meta::load`] fills the cache for a batch on a bounded pool with progress
 //! and cancellation; a preview then calls `fetch` and gets cache hits.
 //!
 //! Values are raw, as the `Value` contract in core defines them (aperture `2.8`, shutter
@@ -72,28 +73,37 @@ pub struct Progress {
 #[error("the metadata load was cancelled")]
 pub struct Cancelled;
 
-#[derive(Clone, Copy, PartialEq, Eq, Hash)]
-struct Key {
-    id: FileId,
+/// Size and mtime of the file the values were read from.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Stamp {
     size: u64,
     modified: Timestamp,
 }
 
-impl Key {
+impl Stamp {
     fn of(item: &Item) -> Self {
         Self {
-            id: item.id,
             size: item.size,
             modified: item.modified,
         }
     }
 }
 
-#[derive(Default)]
 struct Entry {
+    stamp: Stamp,
     values: Metadata,
     /// Fields read for this file, found or not, so a missing field is not read again.
     loaded: FieldSet,
+}
+
+impl Entry {
+    fn new(stamp: Stamp) -> Self {
+        Self {
+            stamp,
+            values: Metadata::default(),
+            loaded: FieldSet::default(),
+        }
+    }
 }
 
 enum ReadError {
@@ -110,12 +120,20 @@ impl From<io::Error> for ReadError {
 /// The metadata source with its cache. Cheap to share: wrap it in an `Arc`.
 #[derive(Default)]
 pub struct Meta {
-    cache: RwLock<HashMap<Key, Entry>>,
+    cache: RwLock<HashMap<FileId, Entry>>,
 }
 
 impl Meta {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Drops every cached value, for a fresh import.
+    pub fn clear(&self) {
+        self.cache
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clear();
     }
 
     /// Reads `fields` of every item into the cache on at most 16 threads, each holding one
@@ -219,7 +237,7 @@ impl Meta {
         cancel: &CancelToken,
         on_bytes: &mut dyn FnMut(u64),
     ) -> Result<Metadata, ReadError> {
-        let key = Key::of(item);
+        let stamp = Stamp::of(item);
         let pick = |entry: &Entry| -> Metadata {
             fields
                 .iter()
@@ -228,7 +246,7 @@ impl Meta {
         };
         let missing = {
             let cache = self.cache.read().unwrap_or_else(PoisonError::into_inner);
-            match cache.get(&key) {
+            match cache.get(&item.id).filter(|entry| entry.stamp == stamp) {
                 Some(entry) if entry.loaded.covers(wanted) => return Ok(pick(entry)),
                 Some(entry) => wanted.without(entry.loaded),
                 None => wanted,
@@ -236,7 +254,10 @@ impl Meta {
         };
         let (values, covered) = read(item, missing, cancel, on_bytes)?;
         let mut cache = self.cache.write().unwrap_or_else(PoisonError::into_inner);
-        let entry = cache.entry(key).or_default();
+        let entry = cache.entry(item.id).or_insert_with(|| Entry::new(stamp));
+        if entry.stamp != stamp {
+            *entry = Entry::new(stamp);
+        }
         for (field, value) in values.iter() {
             entry.values.insert(field, value.clone());
         }

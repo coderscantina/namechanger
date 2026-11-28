@@ -617,6 +617,7 @@ impl Workspace {
         }
         let roots = self.batch.roots().to_vec();
         self.batch.clear();
+        self.meta.clear();
         self.batch_changed(cx);
         self.run_import(roots, cx);
     }

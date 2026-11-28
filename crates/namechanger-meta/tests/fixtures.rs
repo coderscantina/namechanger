@@ -315,9 +315,31 @@ fn a_second_read_is_served_from_the_cache() {
             .modified
             .checked_add(jiff::SignedDuration::from_secs(1))
             .unwrap(),
-        ..item
+        ..item.clone()
     };
     assert!(meta.fetch(&changed, &fields).is_err());
+    meta.clear();
+    assert!(meta.fetch(&item, &fields).is_err());
+}
+
+#[test]
+fn a_changed_file_replaces_its_cache_entry() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("notes.txt");
+    let crc = [Field::Hash(HashAlgorithm::Crc32)];
+    let meta = Meta::new();
+    std::fs::write(&path, "one").unwrap();
+    let before = item(&path);
+    let first = meta.fetch(&before, &crc).unwrap();
+
+    std::fs::write(&path, "two, longer").unwrap();
+    let after = item(&path);
+    assert_eq!(after.id, before.id);
+    let second = meta.fetch(&after, &crc).unwrap();
+    assert_ne!(second, first);
+    // The old values are gone: the old stamp reads the file again.
+    std::fs::remove_file(&path).unwrap();
+    assert!(meta.fetch(&before, &crc).is_err());
 }
 
 #[test]
