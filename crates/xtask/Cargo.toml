@@ -10,8 +10,11 @@ repository.workspace = true
 [dependencies]
 clap = { workspace = true }
 namechanger-core = { workspace = true }
+# The bench times import and apply through the real code.
+namechanger-fs = { workspace = true }
+namechanger-meta = { workspace = true }
 jiff = { workspace = true }
 sha2 = { workspace = true }
-
-[dev-dependencies]
+# Bench JSON lines and the app's control socket.
+serde_json = { workspace = true }
 tempfile = { workspace = true }

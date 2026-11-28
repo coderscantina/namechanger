@@ -2,8 +2,8 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
-use xtask::bench;
 use xtask::fixtures::{self, Set};
+use xtask::targets;
 
 #[derive(Parser)]
 #[command(about = "NameChanger workspace tasks")]
@@ -24,8 +24,22 @@ enum Task {
         #[arg(long)]
         out: Option<PathBuf>,
     },
-    /// Compose 10k and 100k names for name-only rule lists. Run it on a release build.
-    Bench,
+    /// Measure every target in the technical briefing. Run it on a release build, after
+    /// `scripts/bundle.sh` for the sizes.
+    Bench {
+        /// Write the measures as JSON lines to this file.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Print the change against the JSON lines of an earlier run.
+        #[arg(long)]
+        compare: Option<PathBuf>,
+        /// With --compare, fail when a measure is worse by more than this many percent.
+        #[arg(long, value_name = "PERCENT", requires = "compare")]
+        fail_over: Option<f64>,
+        /// The app binary to launch. Default: the release namechanger-app next to xtask.
+        #[arg(long)]
+        app: Option<PathBuf>,
+    },
     /// Check that the app's English and German catalogs have the same keys.
     Locales,
 }
@@ -41,9 +55,26 @@ enum Which {
 fn main() -> ExitCode {
     let (set, out) = match Cli::parse().task {
         Task::Fixtures { set, out } => (set, out),
-        Task::Bench => {
-            bench::print(&bench::run());
-            return ExitCode::SUCCESS;
+        Task::Bench {
+            out,
+            compare,
+            fail_over,
+            app,
+        } => {
+            let options = targets::Options {
+                out,
+                compare,
+                fail_over,
+                app,
+            };
+            return match targets::run(&options) {
+                Ok(true) => ExitCode::SUCCESS,
+                Ok(false) => ExitCode::FAILURE,
+                Err(error) => {
+                    eprintln!("bench: {error}");
+                    ExitCode::FAILURE
+                }
+            };
         }
         Task::Locales => return xtask::locales::run(),
     };
