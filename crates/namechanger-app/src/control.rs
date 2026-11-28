@@ -573,7 +573,7 @@ mod native {
                     xid: u64::from(handle.window.get()),
                 }),
                 RawWindowHandle::Xlib(handle) => Ok(Self {
-                    xid: handle.window as u64,
+                    xid: handle.window,
                 }),
                 RawWindowHandle::Wayland(_) => Err(
                     "Wayland cannot capture one window from outside; run under X11 or use the compositor's tool".into(),
