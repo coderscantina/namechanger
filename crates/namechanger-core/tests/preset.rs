@@ -68,6 +68,7 @@ fn schema_1_fixture_covers_every_kind() {
     ];
     assert_eq!(kinds("[[part]]"), parts);
     assert_eq!(kinds("[[part.change]]"), changes);
+    assert!(kinds("[[whole]]").contains(&"make_unique".to_owned()));
 }
 
 #[test]

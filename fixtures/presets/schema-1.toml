@@ -167,3 +167,6 @@ kind = "find_replace"
 find = "  "
 replace = " "
 occurrence = "all"
+
+[[whole]]
+kind = "make_unique"

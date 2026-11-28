@@ -295,6 +295,10 @@ fn change(source: &str, row: Spanned<DeValue<'_>>) -> Result<Change, PresetError
         "truncate" => ChangeKind::Truncate(row.params(source)?),
         "remove_characters" => ChangeKind::RemoveCharacters(row.params(source)?),
         "date" => ChangeKind::Date(row.params(source)?),
+        "make_unique" => {
+            row.params::<NoParams>(source)?;
+            ChangeKind::MakeUnique
+        }
         _ => return Err(row.unknown_kind(source)),
     };
     Ok(Change {
