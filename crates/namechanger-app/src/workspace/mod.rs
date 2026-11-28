@@ -225,6 +225,9 @@ pub struct Workspace {
     activity: Activity,
     /// What the Apply bar said before metadata reading took the line over.
     before_reading: Option<Activity>,
+    /// The rules a rename, undo or redo result was reported with. A rule edit away from them
+    /// clears the result line, because `⌘Z` then takes back the edit, not the rename.
+    result_rules: Option<RuleList>,
     progress: Arc<Counter>,
     import: Option<(CancelToken, Task<()>)>,
     applying: Option<Task<()>>,
@@ -251,7 +254,7 @@ impl Workspace {
     ) -> Self {
         let language = i18n::language(cx);
         let rules = RuleList::default();
-        let files = cx.new(FileList::new);
+        let files = cx.new(|cx| FileList::new(window, cx));
         let filter_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(language.text(Key::FilterPlaceholder))
         });
@@ -276,6 +279,7 @@ impl Workspace {
                     EditorEvent::Changed => {
                         let typed = Instant::now();
                         this.rules = editor.read(cx).rule_list();
+                        this.forget_stale_result();
                         if let Some((panel, _)) = &this.presets {
                             let rules = this.rules.clone();
                             panel.update(cx, |panel, _| panel.set_rules(rules));
@@ -346,6 +350,13 @@ impl Workspace {
             cx.observe_window_appearance(window, |this, window, cx| {
                 this.apply_theme(window, cx);
             }),
+            // gpui has no notification for the reduce motion switch, and changing it means
+            // leaving the app for System Settings, so it is read again on coming back.
+            cx.observe_window_activation(window, |_, window, cx| {
+                if window.is_window_active() {
+                    cx.set_reduce_motion(crate::system::reduce_motion());
+                }
+            }),
         ];
 
         let mut workspace = Self {
@@ -372,6 +383,7 @@ impl Workspace {
             sheet: None,
             activity: Activity::Idle,
             before_reading: None,
+            result_rules: None,
             progress: Arc::default(),
             import: None,
             applying: None,
@@ -567,8 +579,9 @@ impl Workspace {
         });
         self.recompute(cx);
         self.update_marks(cx);
+        // The selected row may be another file now, or the same one renamed.
         let selected = self.files.read(cx).selected();
-        self.update_editor_files(selected, cx);
+        self.show_in_inspector(selected, cx);
         cx.notify();
     }
 
@@ -831,6 +844,7 @@ impl Workspace {
             Err(Applied::Failed(error)) => (None, Activity::Failed(error)),
         };
         self.activity = activity;
+        self.result_rules = Some(self.rules.clone());
         let Some(id) = journal_id else {
             cx.notify();
             return;
@@ -846,6 +860,23 @@ impl Workspace {
         self.batch.apply_moves(&moves);
         self.evaluate_filters(cx);
         self.batch_changed(cx);
+    }
+
+    /// Clears a rename, undo or redo result once the rules moved away from the ones it was
+    /// made with.
+    fn forget_stale_result(&mut self) {
+        if self.result_rules.as_ref() == Some(&self.rules) {
+            return;
+        }
+        let stale = |activity: &Activity| {
+            matches!(activity, Activity::Applied(_) | Activity::Reversed { .. })
+        };
+        if stale(&self.activity) {
+            self.activity = Activity::Idle;
+        }
+        if self.before_reading.as_ref().is_some_and(stale) {
+            self.before_reading = None;
+        }
     }
 
     fn next_conflict(&mut self, cx: &mut Context<Self>) {
@@ -1420,6 +1451,8 @@ impl Render for Workspace {
         let typed = self.typed.take();
         let preview_time = self.preview_time;
         let rows = self.batch.shown().len();
+        // The keystroke's frame from render to paint, beside the wait for the display.
+        let render_started = Instant::now();
         let timing = canvas(
             |_, _, _| {},
             move |_, _, _, _| {
@@ -1428,10 +1461,11 @@ impl Render for Workspace {
                     && crate::timing_enabled()
                 {
                     eprintln!(
-                        "timing: keystroke rows={rows} preview_ms={:.2} compose_ms={:.2} shown_ms={:.2}",
+                        "timing: keystroke rows={rows} preview_ms={:.2} compose_ms={:.2} shown_ms={:.2} frame_ms={:.2}",
                         preview_time.as_secs_f64() * 1e3,
                         compose.as_secs_f64() * 1e3,
                         at.elapsed().as_secs_f64() * 1e3,
+                        render_started.elapsed().as_secs_f64() * 1e3,
                     );
                 }
             },

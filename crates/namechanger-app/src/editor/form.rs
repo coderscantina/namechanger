@@ -7,7 +7,7 @@
 use std::str::FromStr;
 
 use gpui::{
-    AnyElement, App, Context, Entity, FontWeight, IntoElement, SharedString, Window, div,
+    AnyElement, App, Context, Entity, FontWeight, IntoElement, SharedString, Window, canvas, div,
     prelude::*, px,
 };
 use gpui_component::button::{Button, ButtonVariants};
@@ -223,8 +223,16 @@ impl RuleEditor {
         let sample = self.sample_date();
         let target = input.clone();
         let editor = cx.entity().downgrade();
+        let field = self.field.clone();
+        let bottom = field.get().bottom();
+        // The reference opens under the field at its width: the trigger reaches over the
+        // field's right padding and border, so the right-anchored card lines up with its edge.
+        let edge = px(11.);
         let tokens = Popover::new(("tokens", id))
             .anchor(gpui::Anchor::TopRight)
+            .trigger_style(gpui::StyleRefinement::default().mr(-edge).pr(edge))
+            .w(self.field.get().size.width.max(px(240.)))
+            .p_2()
             .trigger(
                 Button::new(("tokens-button", id))
                     .ghost()
@@ -232,7 +240,10 @@ impl RuleEditor {
                     .icon(Icon::empty().path(theme::icon("help")))
                     .tooltip(language.text(Key::TipTokens)),
             )
-            .content(move |_, _, _| {
+            .content(move |_, window, _| {
+                // Below the field down to the window's edge, less the title and the padding;
+                // the list scrolls where a small window leaves less.
+                let room = window.viewport_size().height - bottom - px(72.);
                 let rows: Vec<_> = TOKENS
                     .iter()
                     .map(|(token, words)| {
@@ -247,10 +258,10 @@ impl RuleEditor {
                             .px_2()
                             .flex()
                             .items_center()
-                            .gap_3()
+                            .gap_2()
                             .rounded(px(6.))
                             .cursor_pointer()
-                            .hover(|style| style.bg(p.hover))
+                            .hover(|style| style.bg(p.chosen))
                             .on_click(move |_, window, cx| {
                                 let value = insert.update(cx, |input, cx| {
                                     input.insert(token, window, cx);
@@ -264,44 +275,77 @@ impl RuleEditor {
                                     );
                                 });
                             })
-                            .child(div().w(px(52.)).font_family(theme::MONO).child(token))
+                            .child(
+                                div()
+                                    .w(px(40.))
+                                    .flex_none()
+                                    .text_size(TEXT_SM)
+                                    .font_family(theme::MONO)
+                                    .child(token),
+                            )
                             .child(
                                 div()
                                     .flex_1()
+                                    .min_w_0()
+                                    .truncate()
                                     .text_size(TEXT_SM)
                                     .text_color(p.muted)
                                     .child(language.text(*words)),
                             )
-                            .child(div().text_size(TEXT_SM).child(example))
+                            .child(div().flex_none().text_size(TEXT_SM).child(example))
                     })
                     .collect();
                 div()
-                    .w(px(300.))
+                    .w_full()
                     .flex()
                     .flex_col()
-                    .gap_0p5()
+                    .gap_1()
                     .child(
                         div()
                             .px_2()
-                            .pb_1()
                             .font_weight(FontWeight::MEDIUM)
                             .child(language.text(Key::TokensTitle)),
                     )
-                    .children(rows)
                     .child(
                         div()
-                            .px_2()
-                            .pt_2()
+                            .id("token-list")
+                            .max_h(room.max(px(120.)))
+                            .overflow_y_scroll()
                             .flex()
                             .flex_col()
-                            .gap_1()
-                            .text_size(TEXT_SM)
-                            .text_color(p.muted)
-                            .child(format!("'…'  {}", language.text(Key::TokenQuote)))
-                            .child(format!("Z  {}", language.text(Key::TokenZ))),
+                            .gap_0p5()
+                            .children(rows)
+                            .child(
+                                div()
+                                    .px_2()
+                                    .pt_2()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .text_size(TEXT_SM)
+                                    .text_color(p.muted)
+                                    .child(format!("'…'  {}", language.text(Key::TokenQuote)))
+                                    .child(format!("Z  {}", language.text(Key::TokenZ))),
+                            ),
                     )
             });
-        labelled(label, Input::new(&input).suffix(tokens), cx)
+        let measured = div()
+            .relative()
+            .child(
+                canvas(
+                    move |bounds, window, _| {
+                        if field.get() != bounds {
+                            field.set(bounds);
+                            window.refresh();
+                        }
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
+            .child(Input::new(&input).suffix(tokens));
+        labelled(label, measured, cx)
     }
 
     /// The date the token examples show: the selected file's modified time, else now.

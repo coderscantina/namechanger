@@ -128,8 +128,14 @@ impl Inspector {
         // Checksums are too long to share a line with their label.
         let mono = matches!(field, Field::Hash(_));
         let group = SharedString::from(format!("field-{field:?}"));
+        // Over the value's end rather than beside it, so values keep the full width and a
+        // date and time stay on one line.
         let add = div()
-            .flex_none()
+            .absolute()
+            .top_0()
+            .right_0()
+            .rounded(px(6.))
+            .bg(p.raised)
             .opacity(0.)
             .group_hover(group.clone(), |style| style.opacity(1.))
             .child(
@@ -171,13 +177,7 @@ impl Inspector {
                     .text_color(p.faint)
                     .child(if loading { "…" } else { "–" }),
             });
-        div()
-            .group(group)
-            .flex()
-            .items_start()
-            .gap_1()
-            .child(div().flex_1().min_w_0().child(row))
-            .child(add)
+        div().group(group).relative().child(row).child(add)
     }
 }
 

@@ -11,8 +11,9 @@
 //! - `{"request":"keys","window":ID,"keys":["alt-up","cmd-k","shift-right"]}`: presses each
 //!   keystroke, with modifiers, as the keyboard would.
 //! - `{"request":"mouse","window":ID,"kind":"down","x":120,"y":200,"clicks":1}`: one mouse
-//!   event at a point in the window (`down`, `move` with the left button held, `up`). Send a
-//!   drag as separate requests with a short pause between them, so a frame draws in between.
+//!   event at a point in the window (`down`, `move` with the left button held, `up`, `hover`
+//!   with no button). Send a drag as separate requests with a short pause between them, so a
+//!   frame draws in between.
 //! - `{"request":"state","window":ID}`: the main window's rule list as preset TOML (`rules`),
 //!   the new name of every shown row (`names`) and its path (`paths`), the selected row's
 //!   index (`selected`), the rule errors (`errors`), the rule rows in display order with their
@@ -87,6 +88,8 @@ enum MouseKind {
     Down,
     Move,
     Up,
+    /// A move with no button held, which shows hover states and tooltips.
+    Hover,
 }
 
 fn one() -> usize {
@@ -397,6 +400,11 @@ fn mouse(
             position,
             modifiers,
             click_count: clicks,
+        }),
+        MouseKind::Hover => gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent {
+            position,
+            pressed_button: None,
+            modifiers,
         }),
     };
     window.dispatch_event(event, cx);

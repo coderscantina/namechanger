@@ -207,6 +207,12 @@ impl Workspace {
             .ok()
             .map(|preset| preset.rules);
         let new_id = done.outcome.id.clone();
+        // The editor reports the restored rules after this update, in its own form; the
+        // result belongs to them.
+        self.result_rules = Some(rules.as_ref().map_or_else(
+            || self.rules.clone(),
+            |list| crate::editor::model::Rules::from_list(list).to_list(),
+        ));
         self.editor.update(cx, |editor, cx| match &done.op {
             Op::Undo(_) => editor.renamed_back(new_id, rules, cx),
             Op::Redo(_) => editor.renamed_again(new_id, rules, cx),
