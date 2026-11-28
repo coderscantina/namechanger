@@ -30,7 +30,8 @@ CI runs the three Rust checks on `macos-latest` and `ubuntu-latest`. Documentati
 ## Demo
 
 - Sample files: `cargo xtask fixtures demo` writes photos with EXIF, tagged MP3 and FLAC, PDFs with info, messy downloads and TV episodes to `.demo/demo/`. Rerun it to undo any rename made there
-- The window: `cargo run -p namechanger-app` opens an empty window titled NameChanger. The rule editor, file list and a control socket for screenshots come with milestones 02 and 08
+- The window: `cargo run -p namechanger-app` opens an empty window titled NameChanger. `-- --spike [--rows N]` opens the milestone 02 spike: 100k generated names, 20 draggable rule rows, and an input that prefixes every new name. The real rule editor comes with milestone 08
+- Control socket: `NAMECHANGER_CONTROL=1` makes the app listen on `$TMPDIR/namechanger-<pid>.sock`, one JSON request per line: `windows`, `dispatch` (an action name such as `file_list::SelectNext`), `type`, `screenshot` (one window, by id, to an absolute PNG path). See `crates/namechanger-app/src/control.rs`. `NAMECHANGER_TIMING=1` prints the first-frame time on stderr
 
 ## Gotchas
 
@@ -41,6 +42,9 @@ One line for each trap that cost an agent time and that no config reveals.
 - In a worktree, set `CARGO_TARGET_DIR=$HOME/.cache/namechanger-target`. `git worktree remove` deletes ignored files, so a `.demo/` tree inside a worktree is lost.
 - jiff is 1.0: `Zoned` is now `ZonedDateTime` and `Timestamp::to_zoned` is `to_zoned_datetime`. Examples written for jiff 0.2 don't compile.
 - Preset parsing deserializes each row from toml's spanned `DeTable`, because serde's internally tagged enums and `flatten` lose key spans and let unknown keys through. Keep new kinds in the dispatch in `preset.rs`.
+- `gpui_component::init` lists every installed font (over 100 ms of startup) unless the theme already names its families. `theme::init` installs a theme naming Geist before calling it; keep that order.
+- On macOS, RSS includes about 80 MB of shared system framework pages that any AppKit window maps. Compare memory by physical footprint (`vmmap --summary <pid>`), see the milestone 02 evidence.
+- gpui throttles frames in an inactive window. Activate the window before measuring frame times.
 - Cargo warns about unused dependencies for crates the scaffold declares ahead of use (regex and unicode in core, clap in the CLI, the inter-crate deps). The warnings are cargo's, clippy `-D warnings` ignores them, and they go away as milestones use the crates.
 
 ## Writing
