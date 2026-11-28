@@ -268,6 +268,11 @@ fn an_interrupted_apply_needs_a_recover_choice() {
     let refused = sandbox.run(&["undo"]);
     assert_eq!(refused.status.code(), Some(1));
     assert!(stderr(&refused).contains("--recover"));
+    assert!(
+        stderr(&refused).contains("was interrupted after 1 of 2 items"),
+        "{}",
+        stderr(&refused)
+    );
 
     let recovered = sandbox.run(&["undo", "--recover", "rollback"]);
     assert_eq!(recovered.status.code(), Some(1), "nothing left to undo");

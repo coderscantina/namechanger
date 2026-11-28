@@ -385,7 +385,7 @@ impl Workspace {
                 )),
                 p.warning,
             ),
-            EntryState::Interrupted => (
+            EntryState::Interrupted { .. } => (
                 Some(language.text(Key::HistoryInterrupted).to_owned()),
                 p.danger,
             ),
@@ -468,6 +468,10 @@ impl Workspace {
             &mut date,
         );
         let count = entry.items as usize;
+        let done = match entry.state {
+            EntryState::Interrupted { done } => done,
+            _ => entry.items,
+        };
         let (one, other) = match entry.kind {
             EntryKind::Apply => (Key::RecoveryApplyOne, Key::RecoveryApplyOther),
             EntryKind::Undo { .. } | EntryKind::Redo { .. } => {
@@ -476,7 +480,11 @@ impl Workspace {
         };
         let body = language.fill(
             if count == 1 { one } else { other },
-            &[("count", &language.number(count as u64)), ("date", &date)],
+            &[
+                ("count", &language.number(count as u64)),
+                ("done", &language.number(done)),
+                ("date", &date),
+            ],
         );
         let more = (entries.len() > 1).then(|| {
             language.fill(

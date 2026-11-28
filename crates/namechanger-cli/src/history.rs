@@ -19,7 +19,9 @@ pub fn list() -> Result<ExitCode> {
         let state = match &entry.state {
             EntryState::Complete => "complete".to_owned(),
             EntryState::Stopped { step, error } => format!("stopped before step {step}: {error}"),
-            EntryState::Interrupted => "interrupted".to_owned(),
+            EntryState::Interrupted { done } => {
+                format!("interrupted after {done} of {} items", entry.items)
+            }
         };
         let can = match (entry.undoable, entry.redoable) {
             (true, _) => "  can undo",
@@ -47,7 +49,7 @@ pub fn undo(args: UndoArgs) -> Result<ExitCode> {
 pub fn redo(args: RecoverArgs) -> Result<ExitCode> {
     let journal = store::journal()?;
     recover::resolve(&journal, &args)?;
-    let outcome = journal.redo(&ApplyOptions::default())?;
+    let outcome = journal.redo(None, &ApplyOptions::default())?;
     report("Redone", &outcome)
 }
 

@@ -3,7 +3,7 @@
 use std::io::{BufRead, IsTerminal, Write};
 
 use clap::ValueEnum;
-use namechanger_fs::{ApplyOptions, Entry, Journal, Recovery};
+use namechanger_fs::{ApplyOptions, Entry, EntryState, Journal, Recovery};
 
 use crate::cli::RecoverArgs;
 use crate::error::{Error, Result};
@@ -35,8 +35,8 @@ pub fn resolve(journal: &Journal, args: &RecoverArgs) -> Result<()> {
             None if std::io::stdin().is_terminal() => ask(&entry)?,
             None => {
                 return Err(Error::new(format!(
-                    "{} was interrupted, rerun with --recover rollback or --recover finish",
-                    describe(&entry)
+                    "{}, rerun with --recover rollback or --recover finish",
+                    interrupted(&entry)
                 )));
             }
         };
@@ -57,8 +57,8 @@ fn ask(entry: &Entry) -> Result<Recovery> {
     let mut stdin = std::io::stdin().lock();
     loop {
         eprint!(
-            "{} was interrupted at {}. [r]oll back, [f]inish or [q]uit? ",
-            describe(entry),
+            "{} ({}). [r]oll back, [f]inish or [q]uit? ",
+            interrupted(entry),
             time(entry.created)
         );
         std::io::stderr().flush()?;
@@ -73,4 +73,17 @@ fn ask(entry: &Entry) -> Result<Recovery> {
             _ => {}
         }
     }
+}
+
+/// `apply 20261128-101500-000001 (65 items) was interrupted after 40 of 65 items`.
+fn interrupted(entry: &Entry) -> String {
+    let done = match entry.state {
+        EntryState::Interrupted { done } => done,
+        _ => entry.items,
+    };
+    format!(
+        "{} was interrupted after {done} of {} items",
+        describe(entry),
+        entry.items
+    )
 }

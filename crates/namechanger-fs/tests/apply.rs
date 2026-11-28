@@ -29,7 +29,7 @@ fn round_trip(
     assert_eq!(tree(dir), expected, "applied in {}", dir.display());
     journal.undo(None, &ApplyOptions::default()).expect("undo");
     assert_eq!(tree(dir), before, "undone in {}", dir.display());
-    journal.redo(&ApplyOptions::default()).expect("redo");
+    journal.redo(None, &ApplyOptions::default()).expect("redo");
     assert_eq!(tree(dir), expected, "redone in {}", dir.display());
 }
 
@@ -171,18 +171,25 @@ fn undo_after_reopening_restores_names_and_rules_and_redo_reapplies() {
     let undone = journal.undo(None, &ApplyOptions::default()).expect("undo");
     assert_eq!(undone.preset, first);
     assert_eq!(tree(root.path()), original);
+    let undo_first = undone.id;
     assert!(matches!(
         journal.undo(None, &ApplyOptions::default()),
         Err(Error::NothingToUndo)
     ));
 
-    let redone = journal.redo(&ApplyOptions::default()).expect("redo");
+    let redone = journal
+        .redo(Some(&undo_first), &ApplyOptions::default())
+        .expect("redo");
     assert_eq!(redone.preset, first);
-    let redone = journal.redo(&ApplyOptions::default()).expect("redo");
+    assert!(matches!(
+        journal.redo(Some(&undo_first), &ApplyOptions::default()),
+        Err(Error::NotRedoable(id)) if id == undo_first
+    ));
+    let redone = journal.redo(None, &ApplyOptions::default()).expect("redo");
     assert_eq!(redone.preset, second);
     assert_eq!(tree(root.path()), applied);
     assert!(matches!(
-        journal.redo(&ApplyOptions::default()),
+        journal.redo(None, &ApplyOptions::default()),
         Err(Error::NothingToRedo)
     ));
 

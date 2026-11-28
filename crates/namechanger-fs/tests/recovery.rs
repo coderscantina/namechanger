@@ -2,6 +2,8 @@
 
 mod common;
 
+use std::collections::HashSet;
+
 use common::{checksum, files, plan, renamed, tree};
 use namechanger_fs::{ApplyOptions, EntryState, Error, Journal, Recovery};
 
@@ -21,7 +23,7 @@ fn crash_then(how: Recovery) {
     let before = tree(root.path());
     let expected = renamed(&before, |name| name.replacen('f', "F", 1));
 
-    let id = {
+    let (id, touched) = {
         let journal = Journal::open(data.path()).expect("journal");
         let batch = plan(&journal, &paths, UPPER);
         assert_eq!(batch.plan.len(), 2 * FILES);
@@ -31,7 +33,11 @@ fn crash_then(how: Recovery) {
         };
         let error = batch.apply(&journal, &options).unwrap_err();
         assert!(matches!(error, Error::Crashed(CRASH_AFTER)), "{error}");
-        batch.id
+        let touched: HashSet<usize> = batch.plan[..CRASH_AFTER as usize]
+            .iter()
+            .map(|step| step.item)
+            .collect();
+        (batch.id, touched.len() as u64)
     };
     let crashed = tree(root.path());
     let temps = crashed
@@ -45,7 +51,7 @@ fn crash_then(how: Recovery) {
     assert_eq!(pending.len(), 1);
     assert_eq!(
         (pending[0].id.as_str(), &pending[0].state),
-        (id.as_str(), &EntryState::Interrupted)
+        (id.as_str(), &EntryState::Interrupted { done: touched })
     );
     let started = std::time::Instant::now();
     let outcome = journal
