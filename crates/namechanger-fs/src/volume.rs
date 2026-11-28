@@ -93,6 +93,8 @@ mod platform {
             return Err(io::Error::last_os_error());
         }
         // SAFETY: statfs returned 0, so it filled the struct.
+        // `f_type` is `__fsword_t`, which is `i64` on glibc x64 and arm64 but not on every libc.
+        #[allow(clippy::unnecessary_cast)]
         let kind = unsafe { stat.assume_init() }.f_type as i64;
         if CASE_FOLDING.contains(&kind) {
             return Ok(VolumeFacts {

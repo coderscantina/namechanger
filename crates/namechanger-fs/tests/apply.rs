@@ -4,7 +4,9 @@ mod common;
 
 use std::path::Path;
 
-use common::{CaseSensitiveVolume, by_stem, files, mapping, plan, renamed, tree};
+#[cfg(target_os = "macos")]
+use common::CaseSensitiveVolume;
+use common::{by_stem, files, mapping, plan, renamed, tree};
 use namechanger_core::Preset;
 use namechanger_fs::{
     ApplyOptions, EntryKind, EntryState, Error, Journal, KEEP, Reason, volume_facts,
