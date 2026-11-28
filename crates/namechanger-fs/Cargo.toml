@@ -10,3 +10,17 @@ repository.workspace = true
 [dependencies]
 namechanger-core = { workspace = true }
 namechanger-meta = { workspace = true }
+# Import, filter and sort (milestone 06).
+jiff = { workspace = true }
+regex = { workspace = true }
+thiserror = { workspace = true }
+unicode-normalization = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { workspace = true }
+objc2-foundation = { workspace = true }
+objc2-uniform-type-identifiers = { workspace = true, features = ["UTCoreTypes"] }
+
+[dev-dependencies]
+xtask = { path = "../xtask" }
+tempfile = { workspace = true }
