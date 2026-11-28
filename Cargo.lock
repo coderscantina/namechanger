@@ -8322,6 +8322,9 @@ dependencies = [
  "clap",
  "jiff",
  "namechanger-core",
+ "namechanger-fs",
+ "namechanger-meta",
+ "serde_json",
  "sha2 0.11.2",
  "tempfile",
 ]

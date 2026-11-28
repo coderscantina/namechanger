@@ -1,5 +1,5 @@
-//! `cargo xtask bench`: composes 10k and 100k names in memory for name-only rule lists and
-//! reports the median and fastest of several runs. The names follow the capacity fixture set,
+//! The engine part of `cargo xtask bench`: composes 10k and 100k names in memory for name-only
+//! rule lists and reports the median and fastest of several runs. The names follow the capacity fixture set,
 //! so no files are needed.
 
 use std::path::{Path, PathBuf};
@@ -193,39 +193,6 @@ pub fn run() -> Vec<Measure> {
         }
     }
     measures
-}
-
-/// Prints the measures as a table, marking 10k compose rows against [`TARGET_10K`].
-pub fn print(measures: &[Measure]) {
-    if cfg!(debug_assertions) {
-        println!(
-            "note: debug build, numbers are not representative. Use `cargo run --release -p xtask -- bench`."
-        );
-    }
-    println!(
-        "{:<9} {:>7}  {:<8} {:>10} {:>10}  {:>4}  target",
-        "list", "rows", "pass", "median", "fastest", "runs"
-    );
-    for m in measures {
-        let target = match (m.rows, m.with_conflicts) {
-            (10_000, false) if m.median <= TARGET_10K => "<= 8 ms ok",
-            (10_000, false) => "<= 8 ms MISSED",
-            _ => "",
-        };
-        println!(
-            "{:<9} {:>7}  {:<8} {:>7.2} ms {:>7.2} ms  {:>4}  {target}",
-            m.list,
-            m.rows,
-            if m.with_conflicts {
-                "preview"
-            } else {
-                "compose"
-            },
-            m.median.as_secs_f64() * 1000.0,
-            m.fastest.as_secs_f64() * 1000.0,
-            m.runs,
-        );
-    }
 }
 
 #[cfg(test)]
