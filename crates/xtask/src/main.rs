@@ -66,7 +66,10 @@ fn main() -> ExitCode {
 
 fn default_out(set: Set) -> Option<PathBuf> {
     match set {
-        Set::Demo => Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.demo")),
+        Set::Demo => Path::new(env!("CARGO_MANIFEST_DIR"))
+            .ancestors()
+            .nth(2)
+            .map(|workspace| workspace.join(".demo")),
         Set::Correctness | Set::Capacity => std::env::var_os("HOME")
             .map(|home| PathBuf::from(home).join(".cache/namechanger-fixtures")),
     }

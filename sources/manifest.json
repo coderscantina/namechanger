@@ -1,5 +1,5 @@
 {
-  "note": "Pinned references. Checkouts go to the ignored .sources/ directory. Cargo.toml pins the same versions once milestone 01 scaffolds the workspace.",
+  "note": "Pinned references. Checkouts go to the ignored .sources/ directory. Cargo.toml and Cargo.lock pin the same versions.",
   "sources": [
     {
       "name": "shot-studio",
@@ -12,10 +12,10 @@
       "name": "gpui",
       "repository": "https://github.com/zed-industries/zed",
       "path": "crates/gpui",
-      "revision": "resolved in milestone 01 from the gpui-pre 0.3.14 snapshot",
+      "revision": "f126950f9d3b62666f97437ae5d4ccac2272c4db",
       "license": "Apache-2.0",
       "contributes": "UI framework",
-      "crate": "gpui-pre =0.3.14, gpui-pre-platform =0.3.14"
+      "crate": "gpui-pre =0.3.14, gpui-pre-platform =0.3.14 (Zed revision from [package.metadata.gpui-pre] zed-rev in the crate)"
     },
     {
       "name": "gpui-component",
@@ -23,7 +23,7 @@
       "revision": "e97fe438129c5e4ccab504f2e6fafd9a4e396bba",
       "license": "Apache-2.0",
       "contributes": "Standard widgets, restyled with NameChanger tokens",
-      "crate": "gpui-component =0.11.0 (tag v0.11.0)"
+      "crate": "gpui-component =0.11.0 (tag v0.11.0, sha from .cargo_vcs_info.json), depends on gpui-pre =0.3.14"
     },
     {
       "name": "f2",
@@ -45,6 +45,74 @@
       "revision": "3.4.4 (2022-10-05)",
       "license": "Proprietary donationware",
       "contributes": "The product replaced, feature parity reference only. No code or assets used"
+    }
+  ],
+  "crates": [
+    {
+      "name": "jiff",
+      "version": "1.0.3",
+      "license": "Unlicense OR MIT",
+      "purpose": "Date part, date tokens, Reformat Date, journal timestamps"
+    },
+    {
+      "name": "regex",
+      "version": "1.13.2",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "Regular Expression change and Smart Extract, linear time"
+    },
+    {
+      "name": "unicode-normalization",
+      "version": "0.1.26",
+      "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+      "purpose": "NFC comparison for conflicts, NFD for Remove Characters accents"
+    },
+    {
+      "name": "unicode-segmentation",
+      "version": "1.13.3",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "Grapheme lengths and indices, word boundaries for Capitalize"
+    },
+    {
+      "name": "serde",
+      "version": "1.0.229",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "Preset and journal serialization"
+    },
+    {
+      "name": "serde_json",
+      "version": "1.0.154",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "Journal lines"
+    },
+    {
+      "name": "toml",
+      "version": "1.2.3",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "Presets, with spans for line-numbered errors"
+    },
+    {
+      "name": "clap",
+      "version": "4.6.10",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "namechanger CLI and xtask arguments"
+    },
+    {
+      "name": "thiserror",
+      "version": "2.0.21",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "Typed library errors"
+    },
+    {
+      "name": "sha2",
+      "version": "0.11.2",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "Fixture manifest checksums (xtask only)"
+    },
+    {
+      "name": "tempfile",
+      "version": "3.27.0",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "Temp dirs in tests"
     }
   ]
 }
