@@ -1,0 +1,289 @@
+name: Release
+
+# Runs on release tags that `release.sh` creates: vYY.M.D-<short commit>, e.g.
+# v26.11.28-1a2b3c4, or vYY.M.D.N-<short commit> for the Nth release of a day. Waits for CI on
+# the release commit, then builds NameChanger.app and its DMG on Apple Silicon, signed and
+# notarized when the Apple secrets are set (the Coder's Cantina org secrets Shot Studio uses),
+# and the tarball and AppImage on Linux x64 and arm64. One GitHub release carries them all,
+# with the version's CHANGELOG.md section as its notes. Without the secrets the DMG is unsigned
+# and the release stays a draft, so the cask never points at a build Gatekeeper rejects.
+#
+# Secrets:
+#   MACOS_CERTIFICATE            the Developer ID Application certificate and key, .p12 in base64
+#   MACOS_CERTIFICATE_PASSWORD   the .p12 password
+#   MACOS_SIGN_IDENTITY          the identity's name, optional (found by team id otherwise)
+#   APPLE_ID                     the Apple ID notarytool signs in with
+#   APPLE_TEAM_ID                the team id in the certificate's name
+#   APPLE_APP_PASSWORD           an app-specific password for that Apple ID
+on:
+  push:
+    tags:
+      - 'v*'
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      release: ${{ steps.version.outputs.release }}
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check tag and extract release notes
+        id: version
+        run: |
+          release="${GITHUB_REF_NAME#v}"
+          version="${release%-*}"
+          sha="${release##*-}"
+          crate=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n1)
+          # A same-day release YY.M.D.N has the crate version YY.M.D-N; release.sh sets both.
+          expected=$(printf '%s' "$crate" | sed -E 's/^([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+)$/\1.\2/')
+          if [ "$release" = "$version" ] || [ "$version" != "$expected" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match v$expected-<short commit>"
+            exit 1
+          fi
+          if [ "$(git rev-parse --short="${#sha}" HEAD)" != "$sha" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not name its commit $(git rev-parse --short HEAD)"
+            exit 1
+          fi
+          awk -v heading="## $version" '$0 == heading { found = 1; next } found && /^## / { exit } found' \
+            CHANGELOG.md > release-notes.md
+          if ! grep -q '[^[:space:]]' release-notes.md; then
+            echo "::error::CHANGELOG.md has no section $version"
+            exit 1
+          fi
+          {
+            echo "release=$release"
+            echo "version=$version"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload release notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-notes
+          path: release-notes.md
+          retention-days: 1
+
+      # The tag is pushed with main, so CI is already running on this commit. The release waits
+      # for it instead of running the same checks again.
+      - name: Wait for CI on the release commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for _ in $(seq 30); do
+            run=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$GITHUB_SHA" \
+              --event push --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          if [ -z "$run" ]; then
+            echo "::error::no CI run on $GITHUB_SHA. Push main before the tag."
+            exit 1
+          fi
+          gh run watch "$run" -R "$GITHUB_REPOSITORY" --exit-status --interval 30 > /dev/null
+
+  macos:
+    needs: check
+    runs-on: macos-latest
+    timeout-minutes: 90
+    outputs:
+      notarized: ${{ steps.notarized.outputs.notarized }}
+    env:
+      MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      MACOS_SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # rust-toolchain.toml pins the version.
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release
+
+      - name: Import the Developer ID certificate
+        if: env.MACOS_CERTIFICATE != '' && env.APPLE_TEAM_ID != ''
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 16)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$keychain" \
+            -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/developer-id.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          identity=$MACOS_SIGN_IDENTITY
+          if [ -z "$identity" ]; then
+            identity=$(security find-identity -v -p codesigning "$keychain" |
+              awk -v team="($APPLE_TEAM_ID)" '/Developer ID Application/ && index($0, team) { print $2; exit }')
+          fi
+          if [ -z "$identity" ]; then
+            echo "::error::no Developer ID Application identity for team $APPLE_TEAM_ID in the certificate"
+            exit 1
+          fi
+          echo "SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Enable notarization
+        id: notarized
+        if: env.SIGN_IDENTITY != '' && env.APPLE_ID != '' && env.APPLE_APP_PASSWORD != ''
+        run: |
+          echo "NOTARIZE=1" >> "$GITHUB_ENV"
+          echo "notarized=true" >> "$GITHUB_OUTPUT"
+
+      - name: Warn about missing Apple secrets
+        if: env.SIGN_IDENTITY == '' || env.NOTARIZE == ''
+        run: |
+          echo "::warning::MACOS_CERTIFICATE, APPLE_TEAM_ID, APPLE_ID or APPLE_APP_PASSWORD is missing. The DMG is not signed or not notarized, and the release stays a draft."
+
+      - name: Build the app and DMG
+        run: scripts/bundle.sh
+
+      - name: Remove the signing keychain and key
+        if: always()
+        run: |
+          [ ! -f "$RUNNER_TEMP/signing.keychain-db" ] || security delete-keychain "$RUNNER_TEMP/signing.keychain-db"
+          true
+
+      - name: Summarize the cask values
+        env:
+          RELEASE: ${{ needs.check.outputs.release }}
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          sha=$(shasum -a 256 "dist/NameChanger-$VERSION.dmg" | cut -d' ' -f1)
+          {
+            echo "### Homebrew cask"
+            echo
+            echo "In coderscantina/homebrew-tap, Casks/namechanger.rb (template in packaging/homebrew/namechanger.rb):"
+            echo
+            echo '```ruby'
+            echo "version \"$VERSION,${RELEASE##*-}\""
+            echo "sha256 \"$sha\""
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the DMG
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos
+          path: dist/NameChanger-${{ needs.check.outputs.version }}.dmg
+          if-no-files-found: error
+          retention-days: 1
+
+  linux:
+    needs: check
+    name: linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-latest
+            appimagetool: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+            appimagetool: f0837e7448a0c1e4e650a93bb3e85802546e60654ef287576f46c71c126a9158
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The libraries gpui links, as in ci.yml, and jq for the packaging script.
+      - name: Install Linux libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig-dev libfreetype-dev libwayland-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-xkb-dev libx11-xcb-dev \
+            libvulkan1 jq
+
+      # Pinned release with its checksum. Runners have no FUSE, so it unpacks itself to run.
+      - name: Install appimagetool
+        env:
+          ARCH: ${{ matrix.arch }}
+          SHA256: ${{ matrix.appimagetool }}
+        run: |
+          tool="$RUNNER_TEMP/bin/appimagetool"
+          mkdir -p "$(dirname "$tool")"
+          curl -fsSL -o "$tool" \
+            "https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-$ARCH.AppImage"
+          echo "$SHA256  $tool" | sha256sum --check --strict
+          chmod +x "$tool"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          echo "APPIMAGE_EXTRACT_AND_RUN=1" >> "$GITHUB_ENV"
+
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: release-${{ matrix.arch }}
+
+      - name: Build the tarball and AppImage
+        run: scripts/package-linux.sh
+
+      - name: Upload the Linux files
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            dist/namechanger-${{ needs.check.outputs.version }}-linux-${{ matrix.arch }}.tar.gz
+            dist/NameChanger-${{ needs.check.outputs.version }}-${{ matrix.arch }}.AppImage
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: [check, macos, linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download the release files
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Create GitHub release
+        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3.0.3
+        with:
+          name: ${{ github.ref_name }}
+          body_path: release/release-notes.md
+          files: |
+            release/*.dmg
+            release/*.tar.gz
+            release/*.AppImage
+          fail_on_unmatched_files: true
+          draft: ${{ needs.macos.outputs.notarized != 'true' }}
