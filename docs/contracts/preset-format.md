@@ -46,7 +46,7 @@ accents = true
 - `[[part.change]]` rows are the changes nested under that part, in order.
 - `[[whole]]` rows are the Whole name changes, in order.
 - Exactly one `original` and one `extension` part. `extension` is the last part. A file missing either gets them added at their default positions (original first, extension last) on load.
-- Kinds use snake case: `text`, `original`, `date`, `serializer`, `exif`, `audio`, `pdf`, `file`, `smart_extract`, `hash`, `path_component`, `extension`, and for changes `find_replace`, `regex`, `insert`, `move`, `transform`, `truncate`, `remove_characters`, `date`.
+- Kinds use snake case: `text`, `original`, `date`, `serializer`, `exif`, `audio`, `pdf`, `file`, `smart_extract`, `hash`, `path_component`, `extension`, and for changes `find_replace`, `regex`, `insert`, `move`, `transform`, `truncate`, `remove_characters`, `date`, and `make_unique` (Whole name only, no parameters).
 - Unknown keys are an error with the line number, so typos don't silently change a rename. So are unknown kinds and values of the wrong type.
 - A parameter with a default in the rule model may be left out. A parameter that only applies in some modes (`format` for date fields, `text` for `set`, `regex` for `custom`, `index` and `match` for their positions, `level`, `separator`) is optional. Every other parameter is required.
 - Saving writes keys in the order of the rule model tables and leaves out keys that hold their default, so a saved preset is the shortest file that means the same rules.

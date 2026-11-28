@@ -16,6 +16,19 @@ pub struct RuleList {
     pub whole: Vec<Change>,
 }
 
+impl RuleList {
+    /// Adds Make unique to the Whole name section, once.
+    pub fn add_make_unique(&mut self) {
+        let present = self
+            .whole
+            .iter()
+            .any(|change| change.enabled && change.kind == ChangeKind::MakeUnique);
+        if !present {
+            self.whole.push(Change::new(ChangeKind::MakeUnique));
+        }
+    }
+}
+
 impl Default for RuleList {
     /// The list a new window starts with: the original name and the extension, unchanged.
     fn default() -> Self {
@@ -295,6 +308,10 @@ pub enum ChangeKind {
     RemoveCharacters(RemoveCharacters),
     /// Reformat Date.
     Date(ReformatDate),
+    /// Appends ` 2`, ` 3`, ... before the extension to every name that clashes with an earlier
+    /// row or an entry that stays in the folder. Whole name only; it runs after every other
+    /// Whole name change, wherever it stands.
+    MakeUnique,
 }
 
 /// Literal find and replace.

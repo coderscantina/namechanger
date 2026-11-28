@@ -23,6 +23,7 @@ Run the checks for the paths you changed. `rust-toolchain.toml` pins Rust 1.100.
 - Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
 - Presets: `cargo test -p namechanger-core --test preset` loads and round-trips every `fixtures/presets/schema-N.toml`
 - Fixtures: `cargo xtask fixtures [correctness|demo|capacity|all] [--out <dir>]` writes the sets and prints one manifest digest per set. Two runs of the same commit print the same digests. See [fixtures/README.md](fixtures/README.md)
+- Engine speed: `cargo run --release -p xtask -- bench` composes 10k and 100k names for three name-only lists, with and without the conflict check, and marks the 10k compose rows against the 8 ms target
 - The app pin: `cargo build -p namechanger-app`, and `grep -c '^name = "gpui-pre"$' Cargo.lock` prints 1. A second gpui means something pulled gpui from git
 
 CI runs the three Rust checks on `macos-latest` and `ubuntu-latest`. Documentation names a command only after the code adds it.
@@ -41,7 +42,9 @@ One line for each trap that cost an agent time and that no config reveals.
 - In a worktree, set `CARGO_TARGET_DIR=$HOME/.cache/namechanger-target`. `git worktree remove` deletes ignored files, so a `.demo/` tree inside a worktree is lost.
 - jiff is 1.0: `Zoned` is now `ZonedDateTime` and `Timestamp::to_zoned` is `to_zoned_datetime`. Examples written for jiff 0.2 don't compile.
 - Preset parsing deserializes each row from toml's spanned `DeTable`, because serde's internally tagged enums and `flatten` lose key spans and let unknown keys through. Keep new kinds in the dispatch in `preset.rs`.
-- Cargo warns about unused dependencies for crates the scaffold declares ahead of use (regex and unicode in core, clap in the CLI, the inter-crate deps). The warnings are cargo's, clippy `-D warnings` ignores them, and they go away as milestones use the crates.
+- Cargo warns about unused dependencies for crates the scaffold declares ahead of use (clap in the CLI, the inter-crate deps). The warnings are cargo's, clippy `-D warnings` ignores them, and they go away as milestones use the crates.
+- `cargo xtask bench` runs a debug build through the alias and says so; numbers only count from `cargo run --release -p xtask -- bench`.
+- Serializer numbers follow the slice given to `Composer::compose`, so pass only the rows the filter shows. Filtered-out rows still belong in the `Folder` entries, or a rename onto one of them is missed.
 
 ## Writing
 

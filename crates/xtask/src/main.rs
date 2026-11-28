@@ -2,6 +2,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
+use xtask::bench;
 use xtask::fixtures::{self, Set};
 
 #[derive(Parser)]
@@ -23,6 +24,8 @@ enum Task {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Compose 10k and 100k names for name-only rule lists. Run it on a release build.
+    Bench,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -34,7 +37,13 @@ enum Which {
 }
 
 fn main() -> ExitCode {
-    let Task::Fixtures { set, out } = Cli::parse().task;
+    let (set, out) = match Cli::parse().task {
+        Task::Fixtures { set, out } => (set, out),
+        Task::Bench => {
+            bench::print(&bench::run());
+            return ExitCode::SUCCESS;
+        }
+    };
     let sets = match set {
         Which::Correctness => vec![Set::Correctness],
         Which::Demo => vec![Set::Demo],
