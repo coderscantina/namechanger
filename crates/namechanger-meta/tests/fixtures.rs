@@ -182,24 +182,24 @@ fn file_fields_for_a_file_and_a_folder() {
     // The fixture mtime is the time taken.
     assert_eq!(get(FileField::Modified), Some(time("2024-09-01T12:03:00Z")));
     assert!(matches!(get(FileField::Created), Some(Value::Timestamp(_))));
+    let type_id = fetch(&photo, &[Field::TypeId]);
     if cfg!(target_os = "macos") {
-        assert_eq!(get(FileField::Kind), Some(text("public.jpeg")));
+        assert_eq!(type_id.get(Field::TypeId), Some(&text("public.jpeg")));
+        assert!(matches!(get(FileField::Kind), Some(Value::Text(name)) if name.contains("JPEG")));
         assert!(matches!(get(FileField::Added), Some(Value::Timestamp(_))));
     } else {
-        assert_eq!(get(FileField::Kind), Some(text("image/jpeg")));
+        assert_eq!(type_id.get(Field::TypeId), Some(&text("image/jpeg")));
+        assert!(get(FileField::Kind).is_some());
         assert_eq!(get(FileField::Added), None);
     }
 
-    let folder = fetch(&root.join("media"), &[Field::File(FileField::Kind)]);
+    let folder = fetch(&root.join("media"), &[Field::TypeId]);
     let expected = if cfg!(target_os = "macos") {
         "public.folder"
     } else {
         "inode/directory"
     };
-    assert_eq!(
-        folder.get(Field::File(FileField::Kind)),
-        Some(&text(expected))
-    );
+    assert_eq!(folder.get(Field::TypeId), Some(&text(expected)));
 }
 
 /// The digest a system tool prints first on its output line.
@@ -373,4 +373,15 @@ fn cancelling_stops_a_hash_and_caches_nothing_for_it() {
     assert_eq!(result, Err(Cancelled));
     std::fs::remove_file(&path).unwrap();
     assert!(meta.fetch(&item, &fields).is_err());
+}
+
+#[test]
+fn kind_is_the_readable_name_of_the_type_identifier() {
+    let (_dir, root) = fixtures();
+    let pdf = root.join("media/Holiday Report 09.01.2024.pdf");
+    let metadata = fetch(&pdf, &[Field::File(FileField::Kind)]);
+    let Some(Value::Text(name)) = metadata.get(Field::File(FileField::Kind)) else {
+        panic!("no kind");
+    };
+    assert!(name.contains("PDF"), "{name}");
 }

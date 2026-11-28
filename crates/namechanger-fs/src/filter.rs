@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 
 use jiff::Timestamp;
-use namechanger_core::metadata::{ExifField, FileField};
+use namechanger_core::metadata::ExifField;
 use namechanger_core::{Field, Item, ItemKind, Metadata, MetadataSource, Value};
 use regex::Regex;
 use unicode_normalization::UnicodeNormalization;
@@ -54,7 +54,7 @@ pub fn filter_fields(conditions: &[Condition]) -> Vec<Field> {
     let mut fields = Vec::new();
     for condition in conditions {
         let field = match condition {
-            Condition::Kind(_) => Field::File(FileField::Kind),
+            Condition::Kind(_) => Field::TypeId,
             Condition::Taken { .. } => Field::Exif(ExifField::Taken),
             _ => continue,
         };
@@ -127,7 +127,7 @@ pub fn filter(items: &[Item], conditions: &[Condition], source: &dyn MetadataSou
 
 /// The kind of one item, reading its file kind through `source`.
 pub fn kind_of(item: &Item, source: &dyn MetadataSource) -> Kind {
-    let metadata = source.fetch(item, &[Field::File(FileField::Kind)]).ok();
+    let metadata = source.fetch(item, &[Field::TypeId]).ok();
     classify(item, metadata.as_ref(), &mut HashMap::new())
 }
 
@@ -139,8 +139,7 @@ fn classify(item: &Item, metadata: Option<&Metadata>, cache: &mut HashMap<String
         ItemKind::Symlink => return Kind::Other,
         ItemKind::File | ItemKind::Package => {}
     }
-    let Some(Value::Text(identifier)) = metadata.and_then(|m| m.get(Field::File(FileField::Kind)))
-    else {
+    let Some(Value::Text(identifier)) = metadata.and_then(|m| m.get(Field::TypeId)) else {
         return Kind::Other;
     };
     if let Some(&kind) = cache.get(identifier) {

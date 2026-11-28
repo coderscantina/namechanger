@@ -1,8 +1,8 @@
-//! Readable file kinds. `FileField::Kind` holds the type identifier (a UTI on macOS, a MIME
+//! Readable file kinds. `Field::TypeId` holds the type identifier (a UTI on macOS, a MIME
 //! type on Linux) because the kind filter maps from it; [`kind_name`] turns that identifier
-//! into the name people read.
+//! into the name `FileField::Kind` returns.
 
-/// The readable kind for a type identifier as `FileField::Kind` returns it: "PDF document" or
+/// The readable kind for a type identifier, as `FileField::Kind` returns it: "PDF document" or
 /// "PDF-Dokument" from the system's own, localized names on macOS, a short English description
 /// on Linux.
 pub fn kind_name(identifier: &str) -> String {

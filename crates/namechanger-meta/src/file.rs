@@ -1,6 +1,6 @@
 //! File fields: size and modified from the item, created from the birth time (`statx` on
-//! Linux), kind as a type identifier (a UTI on macOS, a MIME
-//! type on Linux; `kind_name` gives the readable name), and added on macOS only.
+//! Linux), the type identifier (a UTI on macOS, a MIME type on Linux) and `kind_name` of it as
+//! the readable kind, and added on macOS only.
 
 use std::fs;
 use std::io;
@@ -10,9 +10,11 @@ use namechanger_core::metadata::FileField;
 use namechanger_core::{Field, Item, Metadata, Value};
 
 use crate::fields::FieldSet;
+use crate::kind::kind_name;
 
 pub(crate) fn read(item: &Item, wanted: FieldSet) -> io::Result<Metadata> {
     let want = |field| wanted.contains(Field::File(field));
+    let want_kind = want(FileField::Kind) || wanted.contains(Field::TypeId);
     let mut metadata = Metadata::default();
     if want(FileField::Size) {
         metadata.insert(
@@ -36,10 +38,14 @@ pub(crate) fn read(item: &Item, wanted: FieldSet) -> io::Result<Metadata> {
             metadata.insert(Field::File(FileField::Created), Value::Timestamp(created));
         }
     }
-    if want(FileField::Kind) || want(FileField::Added) {
-        let facts = platform::facts(item, want(FileField::Kind))?;
-        if let Some(kind) = facts.kind.filter(|_| want(FileField::Kind)) {
-            metadata.insert(Field::File(FileField::Kind), Value::Text(kind));
+    if want_kind || want(FileField::Added) {
+        let facts = platform::facts(item, want_kind)?;
+        if let Some(identifier) = facts.kind.filter(|_| want_kind) {
+            metadata.insert(
+                Field::File(FileField::Kind),
+                Value::Text(kind_name(&identifier)),
+            );
+            metadata.insert(Field::TypeId, Value::Text(identifier));
         }
         if let Some(added) = facts.added.filter(|_| want(FileField::Added)) {
             metadata.insert(Field::File(FileField::Added), Value::Timestamp(added));

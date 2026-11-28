@@ -62,6 +62,7 @@ fn field_name(field: Field) -> String {
         Field::Pdf(field) => format!("PDF {}", words(&field)),
         Field::File(field) => format!("file {}", words(&field)),
         Field::Hash(algorithm) => format!("{} hash", words(&algorithm)),
+        Field::TypeId => "file type identifier".into(),
     }
 }
 

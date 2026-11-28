@@ -299,7 +299,10 @@ fn read(
         }
     }
 
-    let file_fields = missing.intersection(FieldSet::FILE);
+    let mut file_fields = missing.intersection(FieldSet::FILE);
+    if file_fields.intersects(FieldSet::KIND) {
+        file_fields = file_fields.union(FieldSet::KIND);
+    }
     if !file_fields.is_empty() {
         values.extend(file::read(item, file_fields)?.iter().map(own));
         covered = covered.union(file_fields);

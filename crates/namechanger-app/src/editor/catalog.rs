@@ -266,6 +266,7 @@ pub fn part_for_field(field: Field) -> PartKind {
             case: HexCase::Lower,
             fallback: String::new(),
         }),
+        Field::TypeId => part_for_field(Field::File(FileField::Kind)),
     }
 }
 
