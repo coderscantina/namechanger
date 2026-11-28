@@ -24,7 +24,7 @@ Requires 04 and 08. App owns the rule editor modules in `crates/namechanger-app`
 
 - Each composition example from the rule model can be built in the editor and gives the same names as the core test.
 - Drag and keyboard reordering and nesting produce the same list, verified through the control socket.
-- The Reformat Date flow turns `09.01.2024` names in the demo tree into `2024-09-01`.
+- The Reformat Date flow turns `09.01.2024` names in the demo tree into `2024-01-09` (the batch has `31.03.2024`, so it reads day first).
 - Pick-by-example extracts the episode code from the demo TV files.
 - Screenshots of every editor in dark and light, English and German.
 
