@@ -1,0 +1,28 @@
+schema = 1
+name = "Photo by date"
+
+[[part]]
+kind = "date"
+source = "exif.taken"
+format = "YYYY-MM-DD"
+
+[[part]]
+kind = "text"
+text = " "
+
+[[part]]
+kind = "serializer"
+padding = 3
+scope = "folder"
+
+[[part]]
+kind = "original"
+enabled = false
+
+[[part]]
+kind = "extension"
+mode = "keep"
+
+[[part.change]]
+kind = "transform"
+case = "lower"
