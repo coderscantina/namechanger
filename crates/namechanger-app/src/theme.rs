@@ -40,6 +40,8 @@ pub struct Palette {
     pub selected: Rgba,
     /// Hover on rows and quiet buttons.
     pub hover: Rgba,
+    /// The chosen row in a popover: a gray tint one step lighter than `overlay` in dark mode.
+    pub chosen: Rgba,
     pub hairline: Rgba,
     /// The stronger rule under a table header.
     pub rule: Rgba,
@@ -58,6 +60,7 @@ pub const DARK: Palette = Palette {
     overlay: hex(0x252a31),
     selected: hex(0x23272e),
     hover: hex(0x1a1d22),
+    chosen: hex(0x292e36),
     hairline: hex(0x22252b),
     rule: hex(0x30343b),
     text: hex(0xeceef2),
@@ -74,6 +77,7 @@ pub const LIGHT: Palette = Palette {
     overlay: hex(0xffffff),
     selected: hex(0xe3e6eb),
     hover: hex(0xeceef1),
+    chosen: hex(0xe3e6eb),
     hairline: hex(0xe2e4e8),
     rule: hex(0xcfd2d8),
     text: hex(0x15171b),
@@ -251,8 +255,11 @@ embedded!(
     "check",
     "chevron-down",
     "close",
+    "download",
+    "filter",
     "folder",
     "help",
+    "history",
     "more",
     "plus",
     "redo",
@@ -417,6 +424,7 @@ mod tests {
                     ("overlay", p.overlay),
                     ("selected", p.selected),
                     ("hover", p.hover),
+                    ("chosen", p.chosen),
                 ];
                 let mut pairs = vec![("label on accent".to_owned(), t.on_accent, t.accent)];
                 for (surface, color) in surfaces {

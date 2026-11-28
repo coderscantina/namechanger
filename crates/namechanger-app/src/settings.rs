@@ -1,9 +1,13 @@
-//! The app's settings in `<data dir>/settings.toml`: theme, language and accent. Keys the app
-//! does not know are kept when it saves, so other front ends can add their own.
+//! The app's settings in `<data dir>/settings.toml`: theme, language, accent, the double
+//! extensions kept whole and the import options. Keys the app does not know are kept when it
+//! saves, so other front ends can add their own.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+use namechanger_core::names::DEFAULT_DOUBLE_EXTENSIONS;
+use namechanger_fs::ImportOptions;
 
 use crate::i18n::Language;
 use crate::theme::AccentId;
@@ -36,12 +40,71 @@ impl LanguageChoice {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
     pub theme: ThemeChoice,
     pub language: LanguageChoice,
     pub accent: AccentId,
+    /// Double extensions kept whole, lowercase without the leading dot (`tar.gz`).
+    pub double_extensions: Vec<String>,
+    pub import: Import,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            theme: ThemeChoice::default(),
+            language: LanguageChoice::default(),
+            accent: AccentId::default(),
+            double_extensions: DEFAULT_DOUBLE_EXTENSIONS.map(str::to_owned).to_vec(),
+            import: Import::default(),
+        }
+    }
+}
+
+/// What an import brings in from a folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Import {
+    pub subfolders: bool,
+    pub hidden: bool,
+    pub include_folders: bool,
+}
+
+impl Default for Import {
+    /// Every subfolder, as a drop on the window always did.
+    fn default() -> Self {
+        Self {
+            subfolders: true,
+            hidden: false,
+            include_folders: false,
+        }
+    }
+}
+
+impl Import {
+    pub fn options(self) -> ImportOptions {
+        ImportOptions {
+            expand_folders: true,
+            subfolders: self.subfolders,
+            include_folders: self.include_folders,
+            hidden: self.hidden,
+        }
+    }
+}
+
+impl Settings {
+    /// Normalizes an entry of the double extension list: lowercase, no leading dot or spaces.
+    /// `None` when nothing is left or it has no inner dot.
+    pub fn double_extension(text: &str) -> Option<String> {
+        let text = text.trim().trim_start_matches('.').to_lowercase();
+        let valid = text.contains('.')
+            && !text.ends_with('.')
+            && !text.contains("..")
+            && !text.contains(['/', ' ']);
+        valid.then_some(text)
+    }
 }
 
 impl Settings {
@@ -103,11 +166,28 @@ mod tests {
             theme: ThemeChoice::Dark,
             language: LanguageChoice::De,
             accent: AccentId::Lime,
+            double_extensions: vec!["tar.gz".into(), "nfo.txt".into()],
+            import: Import {
+                subfolders: false,
+                hidden: true,
+                include_folders: true,
+            },
         };
         settings.save_to(&path).expect("save");
         assert_eq!(Settings::load_from(&path), settings);
         let saved = std::fs::read_to_string(&path).expect("read");
         assert!(saved.contains("cli_color = false"), "{saved}");
+    }
+
+    #[test]
+    fn double_extensions_are_normalized() {
+        assert_eq!(
+            Settings::double_extension(" .TAR.GZ "),
+            Some("tar.gz".into())
+        );
+        assert_eq!(Settings::double_extension("zip"), None);
+        assert_eq!(Settings::double_extension("a..b"), None);
+        assert_eq!(Settings::double_extension("tar."), None);
     }
 
     #[test]

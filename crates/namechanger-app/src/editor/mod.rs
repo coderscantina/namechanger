@@ -47,7 +47,8 @@ use crate::i18n::{self, Key, Language};
 use crate::rule_rows::{DRAG_THRESHOLD, Drag, GHOST, Press, SLIDE, Slides, slot_point};
 use crate::theme::{self, HEADER, ICON_SM, RADIUS, RULE_INDENT, RULE_ROW, TEXT_BASE, TEXT_SM};
 use catalog::Offer;
-use history::{EditKey, History, UndoEntry};
+pub use history::UndoEntry;
+use history::{EditKey, History};
 use model::{Line, Role, RowId, Rules, WHOLE};
 
 actions!(
@@ -221,6 +222,11 @@ impl RuleEditor {
         }
     }
 
+    /// The double extensions the samples split names by, from the settings.
+    pub fn set_extensions(&mut self, extensions: namechanger_core::Extensions) {
+        self.context.extensions = extensions;
+    }
+
     pub fn set_files(&mut self, files: Files, cx: &mut Context<Self>) {
         let selection_moved = files.selected.as_ref().map(|(item, _)| &item.path)
             != self.files.selected.as_ref().map(|(item, _)| &item.path);
@@ -332,15 +338,67 @@ impl RuleEditor {
         cx.notify();
     }
 
+    /// Undoes the newest rule edit. A rename on top is the window's to reverse, see
+    /// [`RuleEditor::next_undo`].
     pub fn undo(&mut self, cx: &mut Context<Self>) {
-        if let Some(UndoEntry::Rules(rules)) = self.history.undo(&self.rules) {
+        if let Some(rules) = self.history.undo(&self.rules) {
             self.restore(rules, cx);
         }
     }
 
     pub fn redo(&mut self, cx: &mut Context<Self>) {
-        if let Some(UndoEntry::Rules(rules)) = self.history.redo(&self.rules) {
+        if let Some(rules) = self.history.redo(&self.rules) {
             self.restore(rules, cx);
+        }
+    }
+
+    pub fn next_undo(&self) -> Option<UndoEntry> {
+        self.history.next_undo().cloned()
+    }
+
+    pub fn next_redo(&self) -> Option<UndoEntry> {
+        self.history.next_redo().cloned()
+    }
+
+    /// Puts a rename on the undo stack, by journal entry id.
+    pub fn record_rename(&mut self, id: String, cx: &mut Context<Self>) {
+        self.history.record_rename(id);
+        cx.notify();
+    }
+
+    /// The newest rename was undone on disk as entry `undo`, with the rules it was made with.
+    pub fn renamed_back(&mut self, undo: String, rules: Option<RuleList>, cx: &mut Context<Self>) {
+        self.history.renamed_back(undo);
+        self.restore_list(rules, cx);
+    }
+
+    /// The newest undone rename ran again as entry `redo`, with the rules it was made with.
+    pub fn renamed_again(&mut self, redo: String, rules: Option<RuleList>, cx: &mut Context<Self>) {
+        self.history.renamed_again(redo);
+        self.restore_list(rules, cx);
+    }
+
+    /// A journal entry was reversed outside the undo stack; `⌘Z` no longer offers it.
+    pub fn forget_rename(&mut self, id: &str, cx: &mut Context<Self>) {
+        self.history.forget_rename(id);
+        cx.notify();
+    }
+
+    /// Replaces the whole list as one undoable edit: a preset applied, the rules of an undone
+    /// rename, Make unique from the Apply bar.
+    pub fn replace_rules(&mut self, list: &RuleList, cx: &mut Context<Self>) {
+        let rules = Rules::from_list(list);
+        if rules.to_list() == self.rules.to_list() {
+            return;
+        }
+        self.history.record(&self.rules, None);
+        self.restore(rules, cx);
+    }
+
+    fn restore_list(&mut self, rules: Option<RuleList>, cx: &mut Context<Self>) {
+        match rules {
+            Some(list) if list != self.rules.to_list() => self.restore(Rules::from_list(&list), cx),
+            _ => cx.notify(),
         }
     }
 
@@ -721,13 +779,40 @@ impl RuleEditor {
                     .child(language.text(Key::RulesTitle)),
             )
             .child(
+                Button::new("presets")
+                    .ghost()
+                    .small()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .text_color(p.muted)
+                            .child(language.text(Key::PresetsTitle))
+                            .child(
+                                svg()
+                                    .path(theme::icon("chevron-down"))
+                                    .size(px(12.))
+                                    .text_color(p.muted),
+                            ),
+                    )
+                    .tooltip_with_action(
+                        language.text(Key::TipPresets),
+                        &crate::presets::TogglePresets,
+                        None,
+                    )
+                    .on_click(|_, window, cx| {
+                        window.dispatch_action(Box::new(crate::presets::TogglePresets), cx);
+                    }),
+            )
+            .child(
                 Button::new("undo-rules")
                     .ghost()
                     .small()
                     .icon(Icon::empty().path(theme::icon("undo")))
                     .disabled(!self.history.can_undo())
                     .tooltip_with_action(language.text(Key::TipUndo), &Undo, None)
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.undo(cx))),
+                    .on_click(|_, window, cx| window.dispatch_action(Box::new(Undo), cx)),
             )
             .child(
                 Button::new("redo-rules")
@@ -736,7 +821,7 @@ impl RuleEditor {
                     .icon(Icon::empty().path(theme::icon("redo")))
                     .disabled(!self.history.can_redo())
                     .tooltip_with_action(language.text(Key::TipRedo), &Redo, None)
-                    .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.redo(cx))),
+                    .on_click(|_, window, cx| window.dispatch_action(Box::new(Redo), cx)),
             )
             .child(
                 Button::new("add-rule")

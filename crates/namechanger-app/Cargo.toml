@@ -21,6 +21,9 @@ serde_json = { workspace = true }
 raw-window-handle = { workspace = true }
 # Times for the preview context and the inspector's dates.
 jiff = { workspace = true }
+# The filter bar's name pattern, and the preset store's errors.
+regex = { workspace = true }
+thiserror = { workspace = true }
 # Settings in the data dir.
 toml = { workspace = true }
 # Hands paths the system opens in the app, from callbacks without an `App`, to the main thread.

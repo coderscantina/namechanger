@@ -15,9 +15,10 @@
 //!   drag as separate requests with a short pause between them, so a frame draws in between.
 //! - `{"request":"state","window":ID}`: the main window's rule list as preset TOML (`rules`),
 //!   the new name of every shown row (`names`) and its path (`paths`), the selected row's
-//!   index (`selected`), the rule errors
-//!   (`errors`) and the rule rows
-//!   in display order with their depth (`rows`).
+//!   index (`selected`), the rule errors (`errors`), the rule rows in display order with their
+//!   depth (`rows`), the filter chips (`filters`), the presets popover's rows when it is open
+//!   (`presets`), the Apply bar's activity (`activity`), the open sheet (`sheet`) and the
+//!   next undo and redo step (`can_undo`, `can_redo`).
 //! - `{"request":"resize","window":ID,"width":1440,"height":900}`: sets the window's content
 //!   size in points.
 //! - `{"request":"screenshot","window":ID,"path":"/abs/shot.png"}`: saves a PNG of that window
