@@ -25,6 +25,7 @@ Run the checks for the paths you changed. `rust-toolchain.toml` pins Rust 1.100.
 - Metadata: `cargo test -p namechanger-meta` reads every rule-model field from the correctness set and checks hashes against `shasum` and `md5`. Timings: `cargo run --release -p namechanger-meta --example bench -- exif 10000` and `-- cancel 1024`
 - Fixtures: `cargo xtask fixtures [correctness|demo|capacity|all] [--out <dir>]` writes the sets and prints one manifest digest per set. Two runs of the same commit print the same digests. See [fixtures/README.md](fixtures/README.md)
 - Engine speed: `cargo run --release -p xtask -- bench` composes 10k and 100k names for three name-only lists, with and without the conflict check, and marks the 10k compose rows against the 8 ms target
+- Apply and journal: `cargo test -p namechanger-fs` runs swaps, cycles, case-only and nested renames on the temp volume, undo and redo after a fresh `Journal::open`, and the 10k crash and recovery tests (`-- --nocapture` prints their tree checksums). `cargo test -p namechanger-fs --test apply -- --ignored` repeats the renames on a case-sensitive APFS image it creates and mounts with `hdiutil` (macOS only, detached at the end). Timings: `cargo run --release -p namechanger-fs --example bench -- 10000`
 - The app pin: `cargo build -p namechanger-app`, and `grep -c '^name = "gpui-pre"$' Cargo.lock` prints 1. A second gpui means something pulled gpui from git
 
 CI runs the three Rust checks on `macos-latest` and `ubuntu-latest`. Documentation names a command only after the code adds it.
@@ -51,6 +52,8 @@ One line for each trap that cost an agent time and that no config reveals.
 - `namechanger-meta` returns raw numbers (aperture `2.8`, shutter `0.004` s). Core formats `f2.8`, `1-250`, `35mm` where it evaluates parts; don't format in meta.
 - `gpui_component::init` lists every installed font (over 100 ms of startup) unless the theme already names its families. `theme::init` installs a theme naming Geist before calling it; keep that order.
 - On macOS, RSS includes about 80 MB of shared system framework pages that any AppKit window maps. Compare memory by physical footprint (`vmmap --summary <pid>`), see the milestone 02 evidence.
+- `Item::modified` must hold the full `st_mtime` with nanoseconds (`Timestamp::new(mtime, mtime_nsec)` or `Timestamp::try_from(metadata.modified())`). Apply compares it exactly, so a rounded value stops every apply with "changed since the preview".
+- Tests and scripts that apply must pass their own data dir to `Journal::open` or set `NAMECHANGER_DATA_DIR`, or they write into the real history.
 - gpui throttles frames in an inactive window. Activate the window before measuring frame times.
 
 ## Writing
