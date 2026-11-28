@@ -61,6 +61,8 @@ pub struct FileList {
     old: Arc<[SharedString]>,
     /// One result per old name, or empty until the first preview of these names arrives.
     new: Arc<[RowResult]>,
+    /// What the open Smart Extract row finds in each old name, tinted in the Name column.
+    marks: Option<Arc<[Option<Range<usize>>]>>,
     selected: Option<usize>,
     sort: (SortBy, bool),
     scroll: UniformListScrollHandle,
@@ -72,6 +74,7 @@ impl FileList {
         Self {
             old: Arc::from([]),
             new: Arc::from([]),
+            marks: None,
             selected: None,
             sort: (SortBy::Name, false),
             scroll: UniformListScrollHandle::new(),
@@ -84,6 +87,7 @@ impl FileList {
     pub fn set_names(&mut self, old: Arc<[SharedString]>, cx: &mut Context<Self>) {
         self.old = old;
         self.new = Arc::from([]);
+        self.marks = None;
         let selected = self
             .selected
             .filter(|_| !self.old.is_empty())
@@ -102,6 +106,21 @@ impl FileList {
             self.new = new;
             cx.notify();
         }
+    }
+
+    /// Tints a range of every old name, or nothing with `None`. Marks for a different number
+    /// of files than the list holds are ignored.
+    pub fn set_marks(
+        &mut self,
+        marks: Option<Arc<[Option<Range<usize>>]>>,
+        cx: &mut Context<Self>,
+    ) {
+        self.marks = marks.filter(|marks| marks.len() == self.old.len());
+        cx.notify();
+    }
+
+    pub fn selected(&self) -> Option<usize> {
+        self.selected
     }
 
     pub fn set_sort(&mut self, sort: (SortBy, bool), cx: &mut Context<Self>) {
@@ -169,7 +188,22 @@ impl FileList {
         let t = theme::tokens(cx);
         let p = t.p;
         let language = i18n::language(cx);
-        let old = self.old[index].clone();
+        let old_name = self.old[index].clone();
+        let mark = self
+            .marks
+            .as_ref()
+            .and_then(|marks| marks.get(index).cloned().flatten());
+        let old = match mark {
+            Some(mark) => StyledText::new(old_name.clone()).with_highlights([(
+                mark,
+                HighlightStyle {
+                    background_color: Some(t.accent_tint.into()),
+                    color: Some(p.text.into()),
+                    ..Default::default()
+                },
+            )]),
+            None => StyledText::new(old_name.clone()),
+        };
         let row = self.new.get(index);
         let status = row.map_or(Status::Unchanged, RowResult::status);
         let quiet = status == Status::Unchanged;
@@ -189,7 +223,7 @@ impl FileList {
                     )])
                 }
             }
-            _ => StyledText::new(old.clone()),
+            _ => StyledText::new(old_name),
         };
         let (tone, icon) = match status {
             Status::Conflict => (Some(p.danger), Some("alert")),

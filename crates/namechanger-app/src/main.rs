@@ -3,11 +3,12 @@
 //! - `namechanger-app [PATH...]` opens a window and imports the paths, as a drop would.
 //! - `NAMECHANGER_CONTROL=1` opens the control socket, see [`control`].
 //! - `NAMECHANGER_TIMING=1` prints when the first frame is painted and, for every keystroke in
-//!   the Text input, how long the compose took and when the frame showing it was painted, as
+//!   a rule edit, how long the compose took and when the frame showing it was painted, as
 //!   `timing:` lines on stderr.
 
 mod batch;
 mod control;
+mod editor;
 mod fields;
 mod file_list;
 mod i18n;
@@ -87,7 +88,7 @@ fn main() -> ExitCode {
         };
         theme::init(dark, settings.accent, cx);
         file_list::bind_keys(cx);
-        rule_rows::bind_keys(cx);
+        editor::bind_keys(cx);
         workspace::bind_keys(cx);
         cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
         cx.on_action(|_: &Quit, cx| cx.quit());

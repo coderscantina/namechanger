@@ -21,7 +21,7 @@ One window, two columns: the rule list on the left (fixed width token, resizable
 
 - Keyboard first. Every action has a shortcut shown in its tooltip. `⌘↩` applies, `⌘Z` and `⇧⌘Z` undo and redo across names and rules, `⌘K` adds a rule by search, `⌘F` filters the file list, Delete removes the selected row, Esc closes the topmost popover first.
 - The file list is one tab stop with arrow keys inside, virtualized, with old and new name in one row and the changed span tinted with the accent.
-- Rule rows: drag to reorder, drag right onto a part to nest a change, drag left to lift it to Whole name. Double-click a row to edit, Enter confirms, Escape cancels.
+- Rule rows: drag to reorder, drag a change onto a part to nest it, drag it left to lift it to Whole name. Double-click a row or press Enter to edit; Enter in a field or Escape closes the editor. Edits apply as you type and sit on the undo stack, so Escape keeps them and `⌘Z` takes them back (see the rule editor rules below).
 - Healthy is quiet. Unchanged rows are faint, renamed rows normal, warnings and conflicts carry a tone and a reason in words.
 - `select-none` on chrome; file names, patterns and metadata values are selectable.
 - An empty window is one drop target with a single sentence and an Open button.
@@ -77,3 +77,18 @@ Proposed 2026-11-28, waiting for Mike's rating. Values live in `crates/namechang
 | `warning` / `danger` | `#f0b43c` / `#ff6b66` | `#8a5a00` / `#c0262a` |
 
 `faint` has to stay AA on every surface, so in light mode it sits close to `muted`; unchanged rows read quieter mainly because their new name drops from `text` to `faint`. Sizes: radius 8, body 15, small 13, file row 32, header 44, Apply bar 56, rule row 40.
+
+### Rule editor
+
+Proposed 2026-11-28 in milestone 09, waiting for Mike's rating. No variants were mocked up; these follow the main window rules above and the `app-design` skill.
+
+- **Order.** Stem parts top to bottom, then the Whole name section, then the Extension part with its changes, always last. Whole name sits above the Extension because its changes act on the stem only, so the list still reads left to right as the name does.
+- **Rows.** A 36 px card per row on the 40 px pitch, changes indented 24 px under their part. Left: a quiet 16 px on/off box (hairline border, a check in the strongest ink when on; empty when off, and the summary goes faint and struck through). Then the one-line summary ("Date taken, YYYY-MM-DD", quoted text for Text parts so spaces show), parts in the strongest ink, changes muted. Right: the `⋯` menu (Edit, Duplicate, Nest or Move to Whole name, Delete). There is no grip icon: the whole row is the handle (grab cursor), which leaves the summary room in the 300 px column. The Whole name header is a quiet 13 px label row, not a card.
+- **Errors.** A row that cannot run shows its summary in the danger tone with an alert icon whose tooltip has the message; the open editor shows the message in an 8 % danger tint box with a 30 % hairline, regex parser errors in Geist Mono. "No part makes text" shows as the same box above the rows.
+- **Open editor.** It opens inside the row's card under a hairline, with labels above fields and one field per line. A change's editor starts with its kind name as a 13 px heading; a part's summary already names it. Choices are outline buttons with a caret opening a checked menu. The last line is the result of this row for the selected file ("Result for IMG_4821.JPG" over "2024-10-01"), over a hairline. Opening a row slides the rows below down; dragging closes it first.
+- **Fonts.** Date formats are proportional; Geist Mono only for regular expressions (Regular Expression, Move by pattern, a custom Smart Extract pattern), as the defaults say.
+- **Add rule (`⌘K`).** A floating card (overlay, shadow) at the top of the Rules pane: a search field and up to eight results, one line each, the name left and a one-word meta right (Part, Change, or the field's group: Photo, Audio). New rows go below the selection and open at once.
+- **Reformat Date.** The formats found in the shown names are small outline buttons with the file count; a picked one is the gray tint with a check. An undecided day-first or month-first shape shows its count in the warning tone and the two readings to pick from.
+- **Pick by example.** The selected file's stem as a row of character cells on the surface with a rule border (accent when focused). The selection is the accent tint; drag or shift-arrows select, and the pattern is inferred on release.
+- **Inspector.** Each field row shows a `+` on hover that adds the field as a part at the rule selection.
+
