@@ -407,3 +407,46 @@ fn kind_is_the_readable_name_of_the_type_identifier() {
     };
     assert!(name.contains("PDF"), "{name}");
 }
+
+/// Movies made by ffmpeg, with and without Apple's creation date. Skipped without ffmpeg.
+#[test]
+fn movie_dates_prefer_apples_creation_date_over_mvhd() {
+    let ffmpeg = |out: &Path, extra: &[&str]| {
+        Command::new("ffmpeg")
+            .args(["-nostdin", "-loglevel", "error", "-y", "-f", "lavfi"])
+            .args(["-i", "color=c=black:s=16x16:d=0.1", "-c:v", "mpeg4"])
+            .args(["-metadata", "creation_time=2024-09-01T12:03:00Z"])
+            .args(extra)
+            .arg(out)
+            .status()
+    };
+    let dir = tempfile::tempdir().unwrap();
+    let probe = dir.path().join("probe.mp4");
+    if !ffmpeg(&probe, &[]).is_ok_and(|status| status.success()) {
+        eprintln!("skipped: ffmpeg is not available");
+        return;
+    }
+    let taken = [Field::Exif(ExifField::Taken)];
+    let apple = [
+        "-metadata",
+        "com.apple.quicktime.creationdate=2024-09-01T16:03:00+0200",
+        "-movflags",
+        "use_metadata_tags",
+    ];
+    for ext in ["mov", "mp4"] {
+        let plain = dir.path().join(format!("plain.{ext}"));
+        let tagged = dir.path().join(format!("apple.{ext}"));
+        assert!(ffmpeg(&plain, &[]).unwrap().success());
+        assert!(ffmpeg(&tagged, &apple).unwrap().success());
+        assert_eq!(
+            fetch(&plain, &taken).get(taken[0]),
+            Some(&time("2024-09-01T12:03:00Z")),
+            "{ext} mvhd"
+        );
+        assert_eq!(
+            fetch(&tagged, &taken).get(taken[0]),
+            Some(&time("2024-09-01T14:03:00Z")),
+            "{ext} apple"
+        );
+    }
+}
