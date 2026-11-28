@@ -69,7 +69,7 @@ Built-in, each a named regex with a test table in core. A built-in match never s
 | `date` | Any format Reformat Date recognizes | `2024-09-01`, `09.01.2024` |
 | `episode` | `S01E02`, `s1e2`, `1x02` | `S01E02` |
 | `track` | A leading track number of up to three digits, optionally after `track` | `07` in `07 - Song` and in `track07 Song` |
-| `version` | `v1.2.3`, `1.2`, `1.2.3-beta` | `v1.2.3` |
+| `version` | `v1.2.3`, `1.2`, `1.2.3-beta`, but no date that `date` finds (`09.01.2024`, `01.02.24`) unless it starts with `v` | `v1.2.3` |
 | `resolution` | `720p`, `1080p`, `2160p`, `4K`, `8K` | `1080p` |
 | `counter` | The digits after a camera prefix (`IMG`, `DSC`, `DSCN`, `DSCF`, `PXL`, `MVI`, `VID`, `GOPR`, `DJI`, then an optional `_` or `-`) | `1234` in `IMG_1234`, `20240902` in `PXL_20240902_101500000` |
 | `year` | A standalone 19xx or 20xx | `1997` |
