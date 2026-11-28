@@ -3988,8 +3988,13 @@ dependencies = [
 name = "namechanger-fs"
 version = "0.0.0"
 dependencies = [
+ "jiff",
+ "libc",
  "namechanger-core",
  "namechanger-meta",
+ "sha2 0.11.2",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]
