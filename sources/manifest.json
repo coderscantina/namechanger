@@ -1,0 +1,50 @@
+{
+  "note": "Pinned references. Checkouts go to the ignored .sources/ directory. Cargo.toml pins the same versions once milestone 01 scaffolds the workspace.",
+  "sources": [
+    {
+      "name": "shot-studio",
+      "repository": "https://github.com/coderscantina/shot-studio",
+      "revision": "ce6cd2f8e39b1ff75f7a21f8e4a5afa939af0d47",
+      "license": "MIT",
+      "contributes": "Template: workspace layout, pins, bundle.sh, release.sh, CI and Release workflows, cask, doc set"
+    },
+    {
+      "name": "gpui",
+      "repository": "https://github.com/zed-industries/zed",
+      "path": "crates/gpui",
+      "revision": "resolved in milestone 01 from the gpui-pre 0.3.14 snapshot",
+      "license": "Apache-2.0",
+      "contributes": "UI framework",
+      "crate": "gpui-pre =0.3.14, gpui-pre-platform =0.3.14"
+    },
+    {
+      "name": "gpui-component",
+      "repository": "https://github.com/longbridge/gpui-component",
+      "revision": "e97fe438129c5e4ccab504f2e6fafd9a4e396bba",
+      "license": "Apache-2.0",
+      "contributes": "Standard widgets, restyled with NameChanger tokens",
+      "crate": "gpui-component =0.11.0 (tag v0.11.0)"
+    },
+    {
+      "name": "f2",
+      "repository": "https://github.com/ayoisaiah/f2",
+      "revision": "v2.2.2",
+      "license": "MIT",
+      "contributes": "Ideas only: dry run by default, conflict detection, undo journal"
+    },
+    {
+      "name": "rnr",
+      "repository": "https://github.com/ismaelgv/rnr",
+      "revision": "v0.5.1",
+      "license": "MIT",
+      "contributes": "Ideas only: dump-file undo, hidden files skipped by default"
+    },
+    {
+      "name": "NameChanger 3.4.4",
+      "repository": "https://mrrsoftware.com/namechanger/",
+      "revision": "3.4.4 (2022-10-05)",
+      "license": "Proprietary donationware",
+      "contributes": "The product replaced, feature parity reference only. No code or assets used"
+    }
+  ]
+}

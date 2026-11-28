@@ -1,0 +1,7 @@
+/target/
+.demo/
+.sources/
+.claude/worktrees/
+dist/
+docs/evidence/**/*.png
+.DS_Store
