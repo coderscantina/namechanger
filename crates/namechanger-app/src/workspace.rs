@@ -21,24 +21,22 @@ use gpui_component::menu::DropdownMenu;
 use gpui_component::{Disableable, Icon, Selectable, Sizable};
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
-use namechanger_core::rules::TextPart;
 use namechanger_core::{
-    Composer, Context as ComposeContext, NoMetadata, Part, PartKind, Preset, RowResult, RuleList,
-    Status,
+    Composer, Context as ComposeContext, Field, NoMetadata, Preset, RowResult, RuleList, Status,
 };
 use namechanger_fs::{ApplyOptions, ImportOptions, Journal, SortBy};
 use namechanger_meta::{CancelToken, Meta};
 
 use crate::batch::Batch;
+use crate::editor::{self, EditorEvent, Files, RuleEditor};
 use crate::file_list::{FileList, FileListEvent};
-use crate::i18n::{self, Key, Language};
-use crate::inspector::Inspector;
+use crate::i18n::{self, Key};
+use crate::inspector::{Inspector, InspectorEvent};
 use crate::preview::{self, Latest};
-use crate::rule_rows::{Reordered, RuleRow, RuleRows};
 use crate::settings::{LanguageChoice, Settings, ThemeChoice};
 use crate::theme::{
-    self, ACCENTS, APPLY_BAR, AccentId, HEADER, INSPECTOR_WIDTH, RADIUS, RULE_ROW, RULES_WIDTH,
-    TEXT_BASE, TEXT_SM,
+    self, ACCENTS, APPLY_BAR, AccentId, HEADER, INSPECTOR_WIDTH, RADIUS, RULES_WIDTH, TEXT_BASE,
+    TEXT_SM,
 };
 
 actions!(
@@ -133,18 +131,18 @@ struct Preview {
 
 pub struct Workspace {
     batch: Batch,
+    /// The list the editor holds, as of its last change.
     rules: RuleList,
-    /// The rule rows' ids, one per part in `rules.parts`.
-    part_ids: Vec<u64>,
-    /// The id of the starter Text part the temporary input edits.
-    text_part: u64,
+    /// The original stem of every shown item, for the editor's scan and pick by example.
+    stems: Arc<[String]>,
+    /// Whether the preview being read loads checksums, so Hash rows show the progress.
+    hashing: bool,
     context: ComposeContext,
     meta: Arc<Meta>,
     preview: Preview,
     latest: Latest,
     files: Entity<FileList>,
-    rule_rows: Entity<RuleRows>,
-    text_input: Entity<InputState>,
+    editor: Entity<RuleEditor>,
     filter_input: Entity<InputState>,
     inspector: Entity<Inspector>,
     /// Whether the inspector is docked beside the list in a wide window.
@@ -160,7 +158,7 @@ pub struct Workspace {
     import: Option<(CancelToken, Task<()>)>,
     applying: Option<Task<()>>,
     poll: Option<Task<()>>,
-    /// When the last keystroke in the text input arrived and how long its compose took, until
+    /// When the last rule edit arrived and how long its compose took, until
     /// the frame that shows it is painted. Printed with `NAMECHANGER_TIMING=1`.
     typed: Option<(Instant, Duration)>,
     /// How long the last main-thread `Composer::preview` took, for the same timing line.
@@ -179,28 +177,34 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Self {
         let language = i18n::language(cx);
-        let rules = starter_rules();
-        let part_ids: Vec<u64> = (0..rules.parts.len() as u64).collect();
+        let rules = RuleList::default();
         let files = cx.new(FileList::new);
-        let rule_rows = cx.new(|cx| RuleRows::new(Vec::new(), cx));
-        let text_input = cx.new(|cx| {
-            InputState::new(window, cx).placeholder(language.text(Key::TextPartPlaceholder))
-        });
         let filter_input = cx.new(|cx| {
             InputState::new(window, cx).placeholder(language.text(Key::FilterPlaceholder))
         });
         let meta = Arc::new(Meta::new());
+        let editor = cx.new(|cx| RuleEditor::new(&rules, meta.clone(), cx));
         let inspector = cx.new(|_| Inspector::new(meta.clone()));
 
         let subscriptions = vec![
-            cx.subscribe_in(
-                &text_input,
-                window,
-                |this, input, event: &InputEvent, _, cx| {
-                    if let InputEvent::Change = event {
-                        let text = input.read(cx).value().to_string();
-                        this.set_text_part(text, cx);
+            cx.subscribe(
+                &editor,
+                |this, editor, event: &EditorEvent, cx| match event {
+                    EditorEvent::Changed => {
+                        let typed = Instant::now();
+                        this.rules = editor.read(cx).rule_list();
+                        this.recompute(cx);
+                        this.update_marks(cx);
+                        this.typed = Some((typed, typed.elapsed()));
                     }
+                    EditorEvent::Expanded => this.update_marks(cx),
+                },
+            ),
+            cx.subscribe_in(
+                &inspector,
+                window,
+                |this, _, InspectorEvent::AddField(field), window, cx| {
+                    this.add_field(*field, window, cx);
                 },
             ),
             cx.subscribe_in(
@@ -218,9 +222,6 @@ impl Workspace {
                 FileListEvent::Selected(index) => this.show_in_inspector(*index, cx),
                 FileListEvent::Sort(by) => this.sort_by(*by, cx),
             }),
-            cx.subscribe(&rule_rows, |this, _, Reordered(rows), cx| {
-                this.reorder(rows, cx);
-            }),
             cx.observe_window_appearance(window, |this, window, cx| {
                 this.apply_theme(window, cx);
             }),
@@ -229,15 +230,14 @@ impl Workspace {
         let mut workspace = Self {
             batch: Batch::default(),
             rules,
-            part_ids,
-            text_part: 0,
+            stems: Arc::from([]),
+            hashing: false,
             context: ComposeContext::new(Timestamp::now(), TimeZone::system()),
             meta,
             preview: Preview::default(),
             latest: Latest::default(),
             files,
-            rule_rows,
-            text_input,
+            editor,
             filter_input,
             inspector,
             inspector_open: true,
@@ -256,7 +256,6 @@ impl Workspace {
             pending_focus: None,
             _subscriptions: subscriptions,
         };
-        workspace.refresh_rule_rows(cx);
         workspace.apply_theme(window, cx);
         window.focus(&workspace.focus, cx);
         if !paths.is_empty() {
@@ -267,59 +266,52 @@ impl Workspace {
 
     // Rules
 
-    fn refresh_rule_rows(&mut self, cx: &mut Context<Self>) {
-        let language = i18n::language(cx);
-        let rows = self
-            .rules
-            .parts
-            .iter()
-            .zip(&self.part_ids)
-            .map(|(part, &id)| RuleRow {
-                id,
-                label: part_label(part, language).into(),
-                depth: 0,
-            })
-            .collect();
-        self.rule_rows
-            .update(cx, |rule_rows, cx| rule_rows.set_rows(rows, cx));
+    fn add_field(&mut self, field: Field, window: &mut Window, cx: &mut Context<Self>) {
+        self.editor
+            .update(cx, |editor, cx| editor.add_field(field, window, cx));
     }
 
-    fn set_text_part(&mut self, text: String, cx: &mut Context<Self>) {
-        let Some(at) = self.part_ids.iter().position(|&id| id == self.text_part) else {
-            return;
-        };
-        if let PartKind::Text(part) = &mut self.rules.parts[at].kind {
-            part.text = text;
-        }
-        let typed = Instant::now();
-        self.refresh_rule_rows(cx);
-        self.recompute(cx);
-        self.typed = Some((typed, typed.elapsed()));
-    }
-
-    /// Puts the parts in the dragged order. Extension stays last, as the rule model asks.
-    fn reorder(&mut self, rows: &[RuleRow], cx: &mut Context<Self>) {
-        let mut parts = Vec::with_capacity(self.rules.parts.len());
-        let mut ids = Vec::with_capacity(self.part_ids.len());
-        for row in rows {
-            if let Some(at) = self.part_ids.iter().position(|&id| id == row.id) {
-                parts.push(self.rules.parts[at].clone());
-                ids.push(row.id);
+    /// Highlights what the open Smart Extract row finds in every name, and counts the names.
+    fn update_marks(&mut self, cx: &mut Context<Self>) {
+        let highlight = self.editor.read(cx).highlight();
+        let (marks, matches) = match highlight {
+            Some((extractor, edge)) => {
+                let marks: Arc<[Option<std::ops::Range<usize>>]> = self
+                    .stems
+                    .iter()
+                    .map(|stem| {
+                        extractor.extract(stem, edge).map(|found| {
+                            let start = found.as_ptr() as usize - stem.as_ptr() as usize;
+                            start..start + found.len()
+                        })
+                    })
+                    .collect();
+                let count = marks.iter().filter(|mark| mark.is_some()).count();
+                (Some(marks), Some((count, self.stems.len())))
             }
-        }
-        if let Some(at) = parts
-            .iter()
-            .position(|part| matches!(part.kind, PartKind::Extension(_)))
-        {
-            let extension = parts.remove(at);
-            parts.push(extension);
-            let id = ids.remove(at);
-            ids.push(id);
-        }
-        self.rules.parts = parts;
-        self.part_ids = ids;
-        self.refresh_rule_rows(cx);
-        self.recompute(cx);
+            None => (None, None),
+        };
+        self.files
+            .update(cx, |files, cx| files.set_marks(marks, cx));
+        self.editor
+            .update(cx, |editor, cx| editor.set_matches(matches, cx));
+    }
+
+    /// Tells the editor which names it works on and which file is selected.
+    fn update_editor_files(&mut self, selected: Option<usize>, cx: &mut Context<Self>) {
+        let selected = selected.and_then(|index| {
+            self.batch
+                .shown()
+                .get(index)
+                .cloned()
+                .map(|item| (item, index))
+        });
+        let files = Files {
+            stems: self.stems.clone(),
+            selected,
+        };
+        self.editor
+            .update(cx, |editor, cx| editor.set_files(files, cx));
     }
 
     // Preview
@@ -328,11 +320,22 @@ impl Workspace {
     /// batch small enough, else in the background with the metadata the list needs.
     fn recompute(&mut self, cx: &mut Context<Self>) {
         let composer = Composer::new(&self.rules);
+        self.editor
+            .update(cx, |editor, cx| editor.set_errors(composer.errors(), cx));
+        self.hashing = composer
+            .fields()
+            .iter()
+            .any(|field| matches!(field, Field::Hash(_)));
         self.context.now = Timestamp::now();
         self.context.locale = i18n::language(cx).locale();
         let shown = self.batch.shown().clone();
         if preview::fast_path(&composer, shown.len()) {
             self.latest.supersede();
+            if matches!(self.activity, Activity::Reading { .. }) {
+                self.activity = Activity::Idle;
+            }
+            self.editor
+                .update(cx, |editor, cx| editor.set_hashing(None, cx));
             let started = Instant::now();
             let rows = composer.preview(&shown, &NoMetadata, self.batch.folders(), &self.context);
             self.preview_time = started.elapsed();
@@ -364,6 +367,8 @@ impl Workspace {
                 if Arc::ptr_eq(&for_apply, this.batch.shown()) {
                     if matches!(this.activity, Activity::Reading { .. }) {
                         this.activity = Activity::Idle;
+                        this.editor
+                            .update(cx, |editor, cx| editor.set_hashing(None, cx));
                     }
                     this.show_preview(rows, cx);
                 }
@@ -403,6 +408,14 @@ impl Workspace {
 
     /// The batch's rows changed: new names to the list, then a new preview.
     fn batch_changed(&mut self, cx: &mut Context<Self>) {
+        let extensions = &self.context.extensions;
+        self.stems = self
+            .batch
+            .shown()
+            .iter()
+            .zip(self.batch.names().iter())
+            .map(|(item, name)| extensions.split(name, item.kind).0.to_owned())
+            .collect();
         let names = self.batch.names().clone();
         let sort = self.batch.sort();
         self.files.update(cx, |files, cx| {
@@ -410,6 +423,9 @@ impl Workspace {
             files.set_sort(sort, cx);
         });
         self.recompute(cx);
+        self.update_marks(cx);
+        let selected = self.files.read(cx).selected();
+        self.update_editor_files(selected, cx);
         cx.notify();
     }
 
@@ -424,6 +440,7 @@ impl Workspace {
         let item = index.and_then(|index| self.batch.shown().get(index).cloned());
         self.inspector
             .update(cx, |inspector, cx| inspector.show(item, cx));
+        self.update_editor_files(index, cx);
     }
 
     // Import
@@ -603,6 +620,11 @@ impl Workspace {
                 cx.background_executor().timer(POLL).await;
                 let running = this.update(cx, |this, cx| {
                     let (done, total) = this.progress.get();
+                    if this.hashing && matches!(this.activity, Activity::Reading { .. }) {
+                        this.editor.update(cx, |editor, cx| {
+                            editor.set_hashing(Some((done, total)), cx);
+                        });
+                    }
                     match &mut this.activity {
                         Activity::Reading { done: d, total: t }
                         | Activity::Applying { done: d, total: t } => {
@@ -655,13 +677,10 @@ impl Workspace {
         let language = self.settings.language.resolve();
         if language != i18n::language(cx) {
             cx.set_global(language);
-            self.text_input.update(cx, |input, cx| {
-                input.set_placeholder(language.text(Key::TextPartPlaceholder), window, cx);
-            });
             self.filter_input.update(cx, |input, cx| {
                 input.set_placeholder(language.text(Key::FilterPlaceholder), window, cx);
             });
-            self.refresh_rule_rows(cx);
+            self.editor.update(cx, |editor, cx| editor.relocalize(cx));
             self.recompute(cx);
         }
         self.apply_theme(window, cx);
@@ -735,57 +754,11 @@ impl Workspace {
             .overflow_hidden()
     }
 
-    fn pane_header(&self, title: Key, cx: &App) -> gpui::Div {
-        let p = theme::tokens(cx).p;
-        div()
-            .h(HEADER)
-            .flex_none()
-            .px_4()
-            .flex()
-            .items_center()
-            .gap_2()
-            .border_b_1()
-            .border_color(p.hairline)
-            .child(
-                div()
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(p.text)
-                    .child(i18n::t(cx, title)),
-            )
-    }
-
     fn render_rules(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = theme::tokens(cx).p;
-        let count = self.rules.parts.len();
         self.pane(cx)
             .w(RULES_WIDTH)
             .flex_none()
-            .child(self.pane_header(Key::RulesTitle, cx))
-            .child(
-                div()
-                    .p_3()
-                    .flex()
-                    .flex_col()
-                    .gap_4()
-                    .child(
-                        div()
-                            .h(RULE_ROW * count as f32)
-                            .child(self.rule_rows.clone()),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap_1p5()
-                            .child(
-                                div()
-                                    .text_size(TEXT_SM)
-                                    .text_color(p.muted)
-                                    .child(i18n::t(cx, Key::TextPartLabel)),
-                            )
-                            .child(Input::new(&self.text_input)),
-                    ),
-            )
+            .child(self.editor.clone())
     }
 
     fn render_toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -1143,34 +1116,6 @@ fn accent_action(id: AccentId) -> Box<dyn gpui::Action> {
     }
 }
 
-/// Text, Original Name, Extension: the list a window starts with, so typing in the Text input
-/// changes every name. Milestone 09's editor replaces the input.
-fn starter_rules() -> RuleList {
-    let mut rules = RuleList::default();
-    rules.parts.insert(
-        0,
-        Part::new(PartKind::Text(TextPart {
-            text: String::new(),
-        })),
-    );
-    rules
-}
-
-fn part_label(part: &Part, language: Language) -> String {
-    match &part.kind {
-        PartKind::Text(text) if text.text.is_empty() => language.text(Key::PartText).to_owned(),
-        PartKind::Text(text) => format!(
-            "{} \u{201c}{}\u{201d}",
-            language.text(Key::PartText),
-            text.text
-        ),
-        PartKind::Original => language.text(Key::PartOriginal).to_owned(),
-        PartKind::Extension(_) => language.text(Key::PartExtension).to_owned(),
-        // The starter list holds only the three above; milestone 09 labels every kind.
-        _ => language.text(Key::PartText).to_owned(),
-    }
-}
-
 /// Waits for `work` or `tick`, whichever comes first: `Some` with the result of `work`, or
 /// `None` when the tick came first.
 async fn futures_lite_select<T>(
@@ -1275,6 +1220,18 @@ impl Render for Workspace {
             .on_action(cx.listener(|this, _: &Open, _, cx| this.open_panel(cx)))
             .on_action(cx.listener(|this, _: &Apply, _, cx| this.apply(cx)))
             .on_action(cx.listener(|this, _: &NextConflict, _, cx| this.next_conflict(cx)))
+            .on_action(cx.listener(|this, _: &editor::AddRule, window, cx| {
+                if !this.batch.is_empty() || this.import.is_some() {
+                    this.editor
+                        .update(cx, |editor, cx| editor.open_palette(window, cx));
+                }
+            }))
+            .on_action(cx.listener(|this, _: &editor::Undo, _, cx| {
+                this.editor.update(cx, |editor, cx| editor.undo(cx));
+            }))
+            .on_action(cx.listener(|this, _: &editor::Redo, _, cx| {
+                this.editor.update(cx, |editor, cx| editor.redo(cx));
+            }))
             .on_action(cx.listener(|this, _: &FocusFilter, window, cx| {
                 if !this.batch.is_empty() {
                     this.filter_input
@@ -1361,6 +1318,35 @@ impl Render for Workspace {
 }
 
 impl Workspace {
+    /// What the control socket's `state` request reports.
+    pub fn control_state(&self, cx: &App) -> serde_json::Value {
+        let editor = self.editor.read(cx);
+        let rules = Preset {
+            name: String::new(),
+            rules: self.rules.clone(),
+        }
+        .to_toml();
+        let names: Vec<&str> = self.preview.rows.iter().map(RowResult::name).collect();
+        let paths: Vec<String> = self
+            .batch
+            .shown()
+            .iter()
+            .map(|item| item.path.display().to_string())
+            .collect();
+        let errors: Vec<String> = Composer::new(&self.rules)
+            .errors()
+            .iter()
+            .map(|error| format!("{:?}: {:?}", error.at, error.kind))
+            .collect();
+        serde_json::json!({
+            "rules": rules,
+            "names": names,
+            "paths": paths,
+            "errors": errors,
+            "rows": editor.control_rows(),
+        })
+    }
+
     fn inspector_shown(&self) -> bool {
         if self.narrow {
             self.inspector_float

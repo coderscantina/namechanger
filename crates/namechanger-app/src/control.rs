@@ -8,6 +8,15 @@
 //!   that window, refused when nothing in the window handles it now.
 //! - `{"request":"type","window":ID,"text":"..."}`: presses each character in that window, as
 //!   typing into its focused input would. `\n` presses Enter, `\t` Tab.
+//! - `{"request":"keys","window":ID,"keys":["alt-up","cmd-k","shift-right"]}`: presses each
+//!   keystroke, with modifiers, as the keyboard would.
+//! - `{"request":"mouse","window":ID,"kind":"down","x":120,"y":200,"clicks":1}`: one mouse
+//!   event at a point in the window (`down`, `move` with the left button held, `up`). Send a
+//!   drag as separate requests with a short pause between them, so a frame draws in between.
+//! - `{"request":"state","window":ID}`: the main window's rule list as preset TOML (`rules`),
+//!   the new name of every shown row (`names`) and its path (`paths`), the rule errors
+//!   (`errors`) and the rule rows
+//!   in display order with their depth (`rows`).
 //! - `{"request":"resize","window":ID,"width":1440,"height":900}`: sets the window's content
 //!   size in points.
 //! - `{"request":"screenshot","window":ID,"path":"/abs/shot.png"}`: saves a PNG of that window
@@ -44,6 +53,21 @@ enum Request {
         window: u64,
         text: String,
     },
+    Keys {
+        window: u64,
+        keys: Vec<String>,
+    },
+    Mouse {
+        window: u64,
+        kind: MouseKind,
+        x: f32,
+        y: f32,
+        #[serde(default = "one")]
+        clicks: usize,
+    },
+    State {
+        window: u64,
+    },
     Resize {
         window: u64,
         width: f32,
@@ -53,6 +77,18 @@ enum Request {
         window: u64,
         path: PathBuf,
     },
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum MouseKind {
+    Down,
+    Move,
+    Up,
+}
+
+fn one() -> usize {
+    1
 }
 
 type Reply = Result<Value, String>;
@@ -156,6 +192,38 @@ fn handle(Job { request, reply }: Job, cx: &mut App) {
         Request::Type { window, text } => {
             in_window(window, cx, |window, cx| type_text(&text, window, cx))
         }
+        Request::Keys { window, keys } => {
+            press_keys(window, keys, reply, cx);
+            return;
+        }
+        Request::Mouse {
+            window,
+            kind,
+            x,
+            y,
+            clicks,
+        } => in_window(window, cx, |window, cx| {
+            mouse(
+                kind,
+                gpui::point(gpui::px(x), gpui::px(y)),
+                clicks,
+                window,
+                cx,
+            )
+        }),
+        Request::State { window } => in_window(window, cx, |window, cx| {
+            let root = window.root::<Root>().flatten();
+            root.and_then(|root| {
+                root.read(cx)
+                    .view()
+                    .clone()
+                    .downcast::<crate::workspace::Workspace>()
+                    .ok()
+            })
+            .map(|workspace| workspace.read(cx).control_state(cx))
+            .ok_or_else(|| "not a main window".to_owned())
+        })
+        .and_then(|r| r),
         Request::Resize {
             window,
             width,
@@ -238,6 +306,88 @@ fn type_text(text: &str, window: &mut Window, cx: &mut App) -> Value {
         };
         window.dispatch_keystroke(keystroke, cx);
     }
+    Value::Null
+}
+
+/// Presses keystrokes such as `alt-up` or `cmd-shift-z`, each down and then up a frame later,
+/// as a keyboard would: buttons and switches act on the key going up. Replies when done.
+fn press_keys(window: u64, keys: Vec<String>, reply: Sender<Reply>, cx: &mut App) {
+    let os = if cfg!(target_os = "macos") {
+        gpui::OperatingSystem::Mac
+    } else {
+        gpui::OperatingSystem::Linux
+    };
+    let parsed: Result<Vec<Keystroke>, String> = keys
+        .iter()
+        .map(|key| Keystroke::parse_with_os(key, os).map_err(|error| format!("{key}: {error}")))
+        .collect();
+    let keystrokes = match parsed {
+        Ok(keystrokes) => keystrokes,
+        Err(error) => {
+            let _ = reply.send(Err(error));
+            return;
+        }
+    };
+    cx.spawn(async move |cx| {
+        let frame = Duration::from_millis(20);
+        for keystroke in keystrokes {
+            let up = keystroke.clone();
+            let pressed = cx.update(|cx| {
+                in_window(window, cx, |window, cx| {
+                    window.dispatch_keystroke(keystroke, cx);
+                })
+            });
+            if let Err(error) = pressed {
+                let _ = reply.send(Err(error));
+                return;
+            }
+            cx.background_executor().timer(frame).await;
+            let _ = cx.update(|cx| {
+                in_window(window, cx, |window, cx| {
+                    window.dispatch_event(
+                        gpui::PlatformInput::KeyUp(gpui::KeyUpEvent { keystroke: up }),
+                        cx,
+                    );
+                })
+            });
+            cx.background_executor().timer(frame).await;
+        }
+        let _ = reply.send(Ok(Value::Null));
+    })
+    .detach();
+}
+
+/// Sends one mouse event at `position`, with the left button.
+fn mouse(
+    kind: MouseKind,
+    position: gpui::Point<gpui::Pixels>,
+    clicks: usize,
+    window: &mut Window,
+    cx: &mut App,
+) -> Value {
+    let button = gpui::MouseButton::Left;
+    let modifiers = gpui::Modifiers::default();
+    let event = match kind {
+        MouseKind::Down => gpui::PlatformInput::MouseDown(gpui::MouseDownEvent {
+            button,
+            position,
+            modifiers,
+            click_count: clicks,
+            first_mouse: false,
+        }),
+        MouseKind::Move => gpui::PlatformInput::MouseMove(gpui::MouseMoveEvent {
+            position,
+            pressed_button: Some(button),
+            modifiers,
+        }),
+        MouseKind::Up => gpui::PlatformInput::MouseUp(gpui::MouseUpEvent {
+            button,
+            position,
+            modifiers,
+            click_count: clicks,
+        }),
+    };
+    window.dispatch_event(event, cx);
     Value::Null
 }
 

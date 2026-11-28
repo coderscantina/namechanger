@@ -252,10 +252,16 @@ embedded!(
     "chevron-down",
     "close",
     "folder",
+    "grip",
+    "help",
+    "more",
+    "plus",
+    "redo",
     "search",
     "settings",
     "sidebar",
     "sort",
+    "undo",
 );
 
 impl AssetSource for Assets {

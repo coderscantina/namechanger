@@ -4,7 +4,12 @@
 
 use std::sync::Arc;
 
-use gpui::{AppContext, Context, FontWeight, SharedString, Task, Window, div, prelude::*, px};
+use gpui::{
+    AppContext, ClickEvent, Context, EventEmitter, FontWeight, SharedString, Task, Window, div,
+    prelude::*, px,
+};
+use gpui_component::button::{Button, ButtonVariants};
+use gpui_component::{Icon, Sizable};
 use namechanger_core::{Field, Item, ItemKind, Metadata, MetadataSource};
 use namechanger_meta::{CancelToken, Meta};
 
@@ -14,6 +19,13 @@ use crate::theme::{self, HEADER, TEXT_BASE, TEXT_SM};
 
 /// The label column of a field row, wide enough for the longest German label.
 const LABEL_WIDTH: gpui::Pixels = px(112.);
+
+pub enum InspectorEvent {
+    /// The "+" on a field: add it as a part at the rule selection.
+    AddField(Field),
+}
+
+impl EventEmitter<InspectorEvent> for Inspector {}
 
 pub struct Inspector {
     meta: Arc<Meta>,
@@ -115,7 +127,22 @@ impl Inspector {
         let label = i18n::t(cx, fields::label(field));
         // Checksums are too long to share a line with their label.
         let mono = matches!(field, Field::Hash(_));
-        div()
+        let group = SharedString::from(format!("field-{field:?}"));
+        let add = div()
+            .flex_none()
+            .opacity(0.)
+            .group_hover(group.clone(), |style| style.opacity(1.))
+            .child(
+                Button::new(SharedString::from(format!("add-{field:?}")))
+                    .ghost()
+                    .xsmall()
+                    .icon(Icon::empty().path(theme::icon("plus")))
+                    .tooltip(i18n::t(cx, Key::TipAddField))
+                    .on_click(cx.listener(move |_, _: &ClickEvent, _, cx| {
+                        cx.emit(InspectorEvent::AddField(field));
+                    })),
+            );
+        let row = div()
             .flex()
             .when(mono, |row| row.flex_col().gap_0p5())
             .when(!mono, |row| row.gap_3().items_start())
@@ -139,10 +166,18 @@ impl Inspector {
                     .whitespace_normal()
                     .child(value),
                 None => div()
+                    .flex_1()
                     .text_size(TEXT_BASE)
                     .text_color(p.faint)
                     .child(if loading { "…" } else { "–" }),
-            })
+            });
+        div()
+            .group(group)
+            .flex()
+            .items_start()
+            .gap_1()
+            .child(div().flex_1().min_w_0().child(row))
+            .child(add)
     }
 }
 

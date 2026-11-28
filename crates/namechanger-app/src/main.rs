@@ -8,6 +8,7 @@
 
 mod batch;
 mod control;
+mod editor;
 mod fields;
 mod file_list;
 mod i18n;
@@ -86,7 +87,7 @@ fn main() -> ExitCode {
             };
             theme::init(dark, settings.accent, cx);
             file_list::bind_keys(cx);
-            rule_rows::bind_keys(cx);
+            editor::bind_keys(cx);
             workspace::bind_keys(cx);
             cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
             cx.on_action(|_: &Quit, cx| cx.quit());
