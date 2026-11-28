@@ -125,7 +125,7 @@ impl Workspace {
                 )
                 .child(body)
         };
-        // The chosen option sits on the `chosen` tint, which shows on the overlay in both modes.
+        // The chosen option is the strongest ink on the `chosen` tint, the others are muted.
         let choices = |options: Vec<(Button, bool)>| {
             div()
                 .flex()
@@ -139,15 +139,21 @@ impl Workspace {
                 }))
                 .into_any_element()
         };
-        let choice =
-            |id: &'static str, key: Key, selected: bool, action: Box<dyn gpui::Action>| {
-                (
-                    Button::new(id).ghost().label(language.text(key)).on_click(
-                        move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx),
-                    ),
-                    selected,
-                )
-            };
+        let choice = |id: &'static str, key: Key, selected: bool, action: Box<dyn gpui::Action>| {
+            (
+                Button::new(id)
+                    .ghost()
+                    .child(
+                        div()
+                            .text_color(if selected { p.text } else { p.muted })
+                            .child(language.text(key)),
+                    )
+                    .on_click(move |_, window, cx| {
+                        window.dispatch_action(action.boxed_clone(), cx)
+                    }),
+                selected,
+            )
+        };
         let themes = vec![
             choice(
                 "theme-system",
@@ -193,6 +199,7 @@ impl Workspace {
             .iter()
             .map(|accent| {
                 let fill = if dark { accent.dark } else { accent.light };
+                let selected = settings.accent == accent.id;
                 let button = Button::new(("accent", accent.id as usize))
                     .ghost()
                     .child(
@@ -200,6 +207,7 @@ impl Workspace {
                             .flex()
                             .items_center()
                             .gap_2()
+                            .text_color(if selected { p.text } else { p.muted })
                             .child(div().size(px(12.)).rounded(px(3.)).bg(fill))
                             .child(language.text(accent.name)),
                     )
@@ -207,7 +215,7 @@ impl Workspace {
                         let action = accent_action(accent.id);
                         move |_, window, cx| window.dispatch_action(action.boxed_clone(), cx)
                     });
-                (button, settings.accent == accent.id)
+                (button, selected)
             })
             .collect();
         let extensions = div()
