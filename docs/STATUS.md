@@ -4,9 +4,8 @@ Updated 2026-11-28. Read by agents at the start of a thread; rewrite it before h
 
 ## Branches
 
-- `main`: the kickoff doc set only (`8cf879c`).
-- `milestone/1.0`: the integration branch with milestones 01 to 12 and two polish passes merged. fmt, clippy `-D warnings`, 190 workspace tests and `cargo xtask locales` pass on macOS. It waits for Mike's go to merge into `main`.
-- No task branches, no worktrees.
+- `main` on `github.com/coderscantina/namechanger` (public) is the branch of record. It holds milestones 01 to 12 and the `🔖 release 26.11.28` commit tagged `v26.11.28`. CI is green on macOS and Ubuntu.
+- No other branches, no worktrees.
 
 ## Uncommitted work
 
@@ -14,16 +13,15 @@ None.
 
 ## Running
 
-None. Build caches: `~/.cache/namechanger-target` (about 12 GB, regenerable).
+None. `dist/` holds a local NameChanger.app and `NameChanger-26.11.28.dmg`, Developer ID signed, notarized and stapled, built from the release commit. Build cache: `~/.cache/namechanger-target`.
 
 ## Waiting on Mike
 
-- Merge `milestone/1.0` into `main`. Recommend yes: everything that can be checked on this Mac passes.
-- A GitHub remote, the signing secrets on the repo and a Linux machine: they block CI, the Linux build, notarization and milestone 12.
 - 5 product decisions in the [milestone index](milestones/README.md#open-decisions).
+- Trust the tap (`brew trust coderscantina/tap`) if `brew audit` and `brew install` should run on this machine.
 
 ## Next
 
-1. Push to a remote and get the first CI run on `ubuntu-latest`; fix the Linux build ([01](milestones/01-contracts-and-fixtures.md)).
-2. Measure the targets on the M1 Air and a Linux box with `cargo xtask bench` ([12](milestones/12-release-gate.md)).
-3. Cut a pre-release with `release.sh` once secrets are in place ([12](milestones/12-release-gate.md)).
+1. Install from the tap on a clean macOS 26 account and confirm no Gatekeeper prompt ([11](milestones/11-packaging-and-integration.md)).
+2. Run the AppImage on a Linux desktop under Wayland and X11 ([11](milestones/11-packaging-and-integration.md)).
+3. Measure the targets on the M1 Air and a Linux box with the bench ([12](milestones/12-release-gate.md)).

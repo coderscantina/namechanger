@@ -6,18 +6,18 @@ Mark a milestone complete only after its acceptance criteria pass and an evidenc
 
 | ID | Milestone | Dependencies | Owner | Status |
 | --- | --- | --- | --- | --- |
-| 01 | [Contracts, fixtures and workspace](01-contracts-and-fixtures.md) | none | Release, Core | Built on macOS ([m01](../evidence/m01-contracts-and-fixtures.md)); CI never ran (no remote) |
+| 01 | [Contracts, fixtures and workspace](01-contracts-and-fixtures.md) | none | Release, Core | Complete ([m01](../evidence/m01-contracts-and-fixtures.md)); CI green on macOS and Ubuntu since 2026-11-28 |
 | 02 | [gpui spike gate](02-gpui-spike-gate.md) | 01 | App | Go on macOS ([m02](../evidence/m02-gpui-spike-gate.md)); Linux and floor machine pending |
 | 03 | [Rename engine](03-rename-engine.md) | 01 | Core | Built ([m03](../evidence/m03-rename-engine.md)); floor machine pending |
 | 04 | [Metadata and hashes](04-metadata-and-hashes.md) | 01 | Platform | Built ([m04](../evidence/m04-metadata-and-hashes.md)); floor machine pending |
-| 05 | [Apply, journal and undo](05-apply-journal-undo.md) | 03 | Platform | Built on macOS ([m05](../evidence/m05-apply-journal-undo.md)); ext4 and floor machine pending |
+| 05 | [Apply, journal and undo](05-apply-journal-undo.md) | 03 | Platform | Built ([m05](../evidence/m05-apply-journal-undo.md)); ext4 runs in Ubuntu CI; floor machine pending |
 | 06 | [Import and filter](06-import-and-filter.md) | 01, 04 | Platform | Built on macOS ([m06](../evidence/m06-import-and-filter.md)); floor machine pending |
 | 07 | [CLI](07-cli.md) | 03, 04, 05, 06 | Core | Complete ([m07](../evidence/m07-cli.md)) |
 | 08 | [App shell and design](08-app-shell-and-design.md) | 02, 05, 06 | App | Built ([m08](../evidence/m08-app-shell-and-design.md)); idle floor-machine typing run pending |
 | 09 | [Rule editor](09-rule-editor.md) | 04, 08 | App | Complete ([m09](../evidence/m09-rule-editor.md)) |
 | 10 | [Presets, history and recovery](10-presets-history-recovery.md) | 05, 06, 09 | App | Complete ([m10](../evidence/m10-presets-history-recovery.md)) |
-| 11 | [Packaging and system integration](11-packaging-and-integration.md) | 02, 08 | Release | Built on macOS ([m11](../evidence/m11-packaging-and-integration.md)); notarized DMG and Linux pending |
-| 12 | [Release gate](12-release-gate.md) | all | Release | Blocked on secrets, remote, Linux and floor machine ([m12](../evidence/m12-release-gate.md)) |
+| 11 | [Packaging and system integration](11-packaging-and-integration.md) | 02, 08 | Release | Built ([m11](../evidence/m11-packaging-and-integration.md)); notarized DMG and Linux AppImages built by the release workflow; clean-account and Linux desktop runs pending |
+| 12 | [Release gate](12-release-gate.md) | all | Release | v26.11.28 released and in the tap ([m12](../evidence/m12-release-gate.md)); targets on the floor machine and Linux pending |
 
 01 comes first. Once it lands, 02, 03 and 04 run in parallel. 05 follows 03 and 06 follows 04. Once the spike passes and 05 and 06 are in, 07 and 08 run in parallel, then 09 and 11. 10 needs the editor and the journal. 12 is last.
 
@@ -33,8 +33,6 @@ Mark a milestone complete only after its acceptance criteria pass and an evidenc
 
 ## Prerequisites from Mike
 
-- A GitHub remote `coderscantina/namechanger`, so CI runs (Linux has never been built).
-- The Coder's Cantina signing secrets on the `coderscantina/namechanger` repo before milestone 12 (the same names Shot Studio uses).
 - A Linux x64 reference machine with Wayland for the targets in milestone 12.
 
 ## Known gaps

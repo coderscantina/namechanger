@@ -306,3 +306,13 @@ Open questions for Mike from earlier evidence, still unanswered: the design pick
 - `namechanger-fs` and `namechanger-meta` both have an example named `bench`, so `cargo test --workspace` warns about an output filename collision (cargo issue 6313, may become an error). Renaming one, for example `namechanger-meta`'s to `meta-bench`, fixes it.
 - The photo example leaves a leading space when a file has no EXIF date (`" 001.jpg"`). It follows the contract and warns, but a preset author easily misses it; a default fallback such as the modified date, or trimming whitespace from the composed name, would be friendlier. That is a contract change for Mike.
 - After milestone 12 closes, the 1.1 milestones for Object Recognition and Location can be planned.
+
+## First release, 2026-11-28
+
+- Repo `coderscantina/namechanger` created public. The six signing secrets are repo secrets (the org had none this repo could see): the Developer ID identity exported from Mike's login keychain with its G2 intermediate, plus his Apple ID and an app-specific password.
+- CI went green on macOS and Ubuntu after three Linux-only fixes: two redundant casts clippy flags on Linux, and an undo test that recreated a file in a way ext4 can give the old inode back.
+- Release tags are plain `vYY.M.D` from this release on, as Mike asked for `v26.11.28` (decision 0007 updated).
+- `release.sh --yes` cut `🔖 release 26.11.28` and tag `v26.11.28`. The release workflow passed every job and published https://github.com/coderscantina/namechanger/releases/tag/v26.11.28 with the DMG, two tarballs and two AppImages.
+- The downloaded DMG and the app in it pass `spctl` as "Notarized Developer ID" and `stapler validate`. DMG sha256 `57dfd200518fd3faa57e9bb6240419e6c72ee110177b2497cb1312ecc641ddd6`, 11,967,616 bytes.
+- Cask `Casks/namechanger.rb` is in `coderscantina/homebrew-tap` and passes `brew style`. `brew audit` and `brew install` were not run: this machine doesn't trust the tap, and trusting it is Mike's call.
+- A local bundle was also built, Developer ID signed, notarized and stapled in `dist/` (not in git).
