@@ -1,0 +1,32 @@
+/* Shared tokens for the milestone 08 layout mockups: the dark palette from theme.rs. */
+:root {
+  --frame: #0c0d10; --surface: #131519; --raised: #1b1e23; --overlay: #252a31;
+  --selected: #23272e; --hairline: #22252b; --rule: #30343b;
+  --text: #eceef2; --muted: #a3a9b4; --faint: #8f95a0; --warning: #f0b43c; --danger: #ff6b66;
+  --accent: #22c8e0; --on-accent: #061316; --tint: rgba(34, 200, 224, .24);
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: #000; font: 15px/1.3 Geist, -apple-system, sans-serif; color: var(--text); padding: 24px; }
+h1 { font-size: 15px; font-weight: 500; color: var(--muted); margin-bottom: 12px; }
+.window { width: 1280px; height: 800px; background: var(--frame); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; user-select: none; }
+.title { height: 32px; flex: none; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 13px; }
+.pane { background: var(--surface); border: 1px solid var(--hairline); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+.head { height: 44px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--hairline); font-weight: 500; }
+.rule { height: 36px; margin-bottom: 4px; border-radius: 8px; border: 1px solid var(--hairline); background: var(--raised); display: flex; align-items: center; gap: 8px; padding: 0 12px; }
+.grip { color: var(--faint); }
+.field { height: 30px; border-radius: 8px; background: var(--raised); border: 1px solid var(--rule); padding: 0 10px; display: flex; align-items: center; color: var(--text); }
+.label { font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+.cols { display: flex; gap: 16px; padding: 0 16px; height: 44px; align-items: center; border-bottom: 1px solid var(--rule); font-size: 13px; color: var(--muted); font-weight: 500; }
+.row { display: flex; gap: 16px; padding: 0 16px; height: 32px; align-items: center; border-bottom: 1px solid var(--hairline); }
+.row > div, .cols > div { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .status, .cols .status { flex: none; width: 200px; font-size: 13px; color: var(--muted); }
+.row.sel { background: var(--selected); }
+.old { color: var(--muted); }
+.span { background: var(--tint); }
+.warn { color: var(--warning) !important; } .conflict { color: var(--danger) !important; }
+.bar { height: 56px; flex: none; display: flex; align-items: center; gap: 16px; padding: 0 16px; border-top: 1px solid var(--hairline); }
+.count { font-weight: 500; }
+.btn { height: 30px; padding: 0 12px; border-radius: 8px; display: flex; align-items: center; font-size: 14px; }
+.primary { background: var(--accent); color: var(--on-accent); }
+.ghost { color: var(--muted); }
+.kv { display: flex; gap: 12px; padding: 4px 0; } .kv span:first-child { width: 110px; color: var(--muted); font-size: 13px; }

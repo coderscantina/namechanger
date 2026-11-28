@@ -19,6 +19,17 @@ gpui-component = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 raw-window-handle = { workspace = true }
+# Times for the preview context and the inspector's dates.
+jiff = { workspace = true }
+# Settings in the data dir.
+toml = { workspace = true }
+
+[build-dependencies]
+# Reads the locale catalogs to generate the typed string keys.
+toml = { workspace = true }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
