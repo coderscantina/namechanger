@@ -5,6 +5,9 @@
 //! Rows are a flat list with a depth of 0 or 1, the way the rule model nests changes under a
 //! part. Positions are animated by hand: every row has a [`Motion`] toward its slot, and the
 //! view asks for frames while any of them moves.
+//!
+//! The list is one tab stop: up and down select a row, alt-up and alt-down move it. Every move
+//! ends in [`Reordered`] with the new order.
 
 use std::cell::Cell;
 use std::collections::HashMap;
@@ -12,13 +15,29 @@ use std::rc::Rc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    Context, DispatchPhase, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
-    Point, SharedString, Window, canvas, div, point, prelude::*, px,
+    App, Context, DispatchPhase, EventEmitter, FocusHandle, Focusable, KeyBinding, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Window, actions,
+    canvas, div, point, prelude::*, px,
 };
 
-use crate::theme::{
-    ACCENT, FAINT, HAIRLINE, MUTED, OVERLAY, RADIUS, RAISED, RULE_INDENT, RULE_ROW, TEXT, TEXT_SM,
-};
+use crate::theme::{self, RADIUS, RULE_INDENT, RULE_ROW, TEXT_BASE};
+
+actions!(rule_rows, [SelectPrevious, SelectNext, MoveUp, MoveDown]);
+
+const CONTEXT: &str = "RuleRows";
+
+/// Binds the list's keys. Call once per app run.
+pub fn bind_keys(cx: &mut App) {
+    cx.bind_keys([
+        KeyBinding::new("up", SelectPrevious, Some(CONTEXT)),
+        KeyBinding::new("down", SelectNext, Some(CONTEXT)),
+        KeyBinding::new("alt-up", MoveUp, Some(CONTEXT)),
+        KeyBinding::new("alt-down", MoveDown, Some(CONTEXT)),
+    ]);
+}
+
+/// The rows after a drag or a keyboard move, top to bottom.
+pub struct Reordered(pub Vec<RuleRow>);
 
 /// How long a row takes to slide to its new place.
 const SLIDE: Duration = Duration::from_millis(120);
@@ -46,6 +65,16 @@ pub struct RuleRows {
     drag: Option<Drag>,
     /// The list's top-left corner in the window, from the last paint.
     origin: Rc<Cell<Point<Pixels>>>,
+    selected: usize,
+    focus: FocusHandle,
+}
+
+impl EventEmitter<Reordered> for RuleRows {}
+
+impl Focusable for RuleRows {
+    fn focus_handle(&self, _: &App) -> FocusHandle {
+        self.focus.clone()
+    }
 }
 
 /// A slide from one point to another, eased.
@@ -183,7 +212,7 @@ fn slot_point(index: usize, depth: u8) -> Point<Pixels> {
 }
 
 impl RuleRows {
-    pub fn new(rows: Vec<RuleRow>) -> Self {
+    pub fn new(rows: Vec<RuleRow>, cx: &mut Context<Self>) -> Self {
         let motion = rows
             .iter()
             .enumerate()
@@ -195,18 +224,39 @@ impl RuleRows {
             press: None,
             drag: None,
             origin: Rc::default(),
+            selected: 0,
+            focus: cx.focus_handle().tab_stop(true),
         }
     }
 
-    /// The middle of the row at `index`'s handle, relative to the list, for scripted drags.
-    pub fn row_point(&self, index: usize) -> Point<Pixels> {
-        let depth = self.rows.get(index).map_or(0, |row| row.depth);
-        slot_point(index, depth) + point(px(16.), (RULE_ROW - GAP) / 2.)
+    /// Replaces the rows, for example with the labels of another language.
+    pub fn set_rows(&mut self, rows: Vec<RuleRow>, cx: &mut Context<Self>) {
+        self.selected = self.selected.min(rows.len().saturating_sub(1));
+        self.rows = rows;
+        self.retarget(cx);
+    }
+
+    fn select(&mut self, delta: isize, cx: &mut Context<Self>) {
+        let last = self.rows.len().saturating_sub(1);
+        self.selected = self.selected.saturating_add_signed(delta).min(last);
+        cx.notify();
+    }
+
+    /// Moves the selected row one place up or down, among the top-level rows.
+    fn move_selected(&mut self, delta: isize, cx: &mut Context<Self>) {
+        let target = self.selected.saturating_add_signed(delta);
+        if target == self.selected || target >= self.rows.len() {
+            return;
+        }
+        self.rows.swap(self.selected, target);
+        self.selected = target;
+        self.retarget(cx);
+        cx.emit(Reordered(self.rows.clone()));
     }
 
     /// Starts dragging the row at `index` (and its nested rows) from `pointer`, relative to the
     /// list. Does nothing for an index past the end.
-    pub fn begin_drag(&mut self, index: usize, pointer: Point<Pixels>, cx: &mut Context<Self>) {
+    fn begin_drag(&mut self, index: usize, pointer: Point<Pixels>, cx: &mut Context<Self>) {
         let Some(drag) = Drag::new(&self.rows, index, pointer) else {
             return;
         };
@@ -216,7 +266,7 @@ impl RuleRows {
     }
 
     /// Moves the dragged row to follow `pointer`, relative to the list.
-    pub fn drag_to(&mut self, pointer: Point<Pixels>, cx: &mut Context<Self>) {
+    fn drag_to(&mut self, pointer: Point<Pixels>, cx: &mut Context<Self>) {
         let Some(drag) = self.drag.as_mut() else {
             return;
         };
@@ -226,12 +276,20 @@ impl RuleRows {
     }
 
     /// Lands the dragged row where the ghost shows.
-    pub fn drop_drag(&mut self, cx: &mut Context<Self>) {
+    fn drop_drag(&mut self, cx: &mut Context<Self>) {
         let Some(drag) = self.drag.take() else {
             return;
         };
         self.rows = drag.arrangement();
+        if let Some(head) = drag.block.first() {
+            self.selected = self
+                .rows
+                .iter()
+                .position(|row| row.id == head.id)
+                .unwrap_or(0);
+        }
         self.retarget(cx);
+        cx.emit(Reordered(self.rows.clone()));
     }
 
     /// Points every row's motion at where it belongs now. Dragged rows follow the pointer
@@ -307,8 +365,12 @@ impl RuleRows {
         row: &RuleRow,
         at: Point<Pixels>,
         dragged: bool,
+        focused: bool,
         cx: &mut Context<Self>,
     ) -> impl IntoElement + use<> {
+        let t = theme::tokens(cx);
+        let p = t.p;
+        let ring = dragged || (focused && index == self.selected && self.drag.is_none());
         div()
             .id(("rule-row", row.id))
             .absolute()
@@ -322,15 +384,17 @@ impl RuleRows {
             .gap_2()
             .rounded(RADIUS)
             .border_1()
-            .border_color(if dragged { ACCENT } else { HAIRLINE })
-            .bg(if dragged { OVERLAY } else { RAISED })
+            .border_color(if ring { t.accent } else { p.hairline })
+            .bg(if dragged { p.overlay } else { p.raised })
             .when(dragged, |row| row.shadow_lg())
             .cursor_grab()
-            .text_size(TEXT_SM)
+            .text_size(TEXT_BASE)
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
                     cx.stop_propagation();
+                    window.focus(&this.focus, cx);
+                    this.selected = index;
                     this.press = Some(Press {
                         index,
                         at: event.position - this.origin.get(),
@@ -338,12 +402,12 @@ impl RuleRows {
                     cx.notify();
                 }),
             )
-            .child(div().text_color(FAINT).child("⋮⋮"))
+            .child(div().text_color(p.faint).child("⋮⋮"))
             .child(
                 div()
                     .flex_1()
                     .truncate()
-                    .text_color(if row.depth > 0 { MUTED } else { TEXT })
+                    .text_color(if row.depth > 0 { p.muted } else { p.text })
                     .child(row.label.clone()),
             )
     }
@@ -358,6 +422,8 @@ impl Render for RuleRows {
             window.request_animation_frame();
         }
 
+        let accent = theme::tokens(cx).accent;
+        let focused = self.focus.is_focused(window);
         let ghost = self.drag.as_ref().zip(position(GHOST)).map(|(drag, at)| {
             div()
                 .absolute()
@@ -368,7 +434,7 @@ impl Render for RuleRows {
                 .rounded(RADIUS)
                 .border_1()
                 .border_dashed()
-                .border_color(ACCENT)
+                .border_color(accent)
         });
         // While dragging, the dragged rows paint last, above the rest. Presses only matter on
         // resting rows, whose index is their place in `rows`.
@@ -390,7 +456,7 @@ impl Render for RuleRows {
             .into_iter()
             .filter_map(|(index, row, dragged)| {
                 let at = position(row.id)?;
-                Some(self.render_row(index, row, at, dragged, cx))
+                Some(self.render_row(index, row, at, dragged, focused, cx))
             })
             .collect();
 
@@ -420,6 +486,12 @@ impl Render for RuleRows {
         .size_full();
 
         div()
+            .key_context(CONTEXT)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &SelectPrevious, _, cx| this.select(-1, cx)))
+            .on_action(cx.listener(|this, _: &SelectNext, _, cx| this.select(1, cx)))
+            .on_action(cx.listener(|this, _: &MoveUp, _, cx| this.move_selected(-1, cx)))
+            .on_action(cx.listener(|this, _: &MoveDown, _, cx| this.move_selected(1, cx)))
             .relative()
             .w_full()
             .h(RULE_ROW * count as f32)

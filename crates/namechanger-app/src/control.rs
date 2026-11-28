@@ -8,6 +8,8 @@
 //!   that window, refused when nothing in the window handles it now.
 //! - `{"request":"type","window":ID,"text":"..."}`: presses each character in that window, as
 //!   typing into its focused input would. `\n` presses Enter, `\t` Tab.
+//! - `{"request":"resize","window":ID,"width":1440,"height":900}`: sets the window's content
+//!   size in points.
 //! - `{"request":"screenshot","window":ID,"path":"/abs/shot.png"}`: saves a PNG of that window
 //!   alone. macOS uses `screencapture -l`, X11 uses ImageMagick's `import -window`; Wayland has
 //!   no way to capture one window from outside and answers with an error.
@@ -34,9 +36,23 @@ const POLL: Duration = Duration::from_millis(15);
 #[serde(tag = "request", rename_all = "snake_case")]
 enum Request {
     Windows,
-    Dispatch { window: u64, command: String },
-    Type { window: u64, text: String },
-    Screenshot { window: u64, path: PathBuf },
+    Dispatch {
+        window: u64,
+        command: String,
+    },
+    Type {
+        window: u64,
+        text: String,
+    },
+    Resize {
+        window: u64,
+        width: f32,
+        height: f32,
+    },
+    Screenshot {
+        window: u64,
+        path: PathBuf,
+    },
 }
 
 type Reply = Result<Value, String>;
@@ -140,6 +156,14 @@ fn handle(Job { request, reply }: Job, cx: &mut App) {
         Request::Type { window, text } => {
             in_window(window, cx, |window, cx| type_text(&text, window, cx))
         }
+        Request::Resize {
+            window,
+            width,
+            height,
+        } => in_window(window, cx, |window, _| {
+            window.resize(gpui::size(gpui::px(width), gpui::px(height)));
+            Value::Null
+        }),
         Request::Screenshot { window, path } => {
             match in_window(window, cx, |window, _| native::Target::of(window)) {
                 Ok(Ok(target)) => {
@@ -247,13 +271,11 @@ fn kind(root: AnyView, cx: &App) -> &'static str {
         Ok(root) => root.read(cx).view().entity_type(),
         Err(_) => root.entity_type(),
     };
-    [
-        (TypeId::of::<crate::spike::Spike>(), "spike"),
-        (TypeId::of::<crate::Empty>(), "empty"),
-    ]
-    .into_iter()
-    .find(|(type_id, _)| *type_id == view)
-    .map_or("other", |(_, kind)| kind)
+    if view == TypeId::of::<crate::workspace::Workspace>() {
+        "main"
+    } else {
+        "other"
+    }
 }
 
 fn raw_handle(window: &Window) -> Result<RawWindowHandle, String> {
