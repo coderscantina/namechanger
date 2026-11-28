@@ -21,6 +21,7 @@ Read [docs/README.md](docs/README.md) and follow its reading order. The technica
 Run the checks for the paths you changed. `rust-toolchain.toml` pins Rust 1.100.0 with rustfmt and clippy; if your default toolchain is older, rustup picks the pin up inside the repo.
 
 - Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
+- Locales: `cargo xtask locales` lists keys that `crates/namechanger-app/locales/de.toml` lacks or adds against `en.toml`. The app build fails on the same drift, because `build.rs` generates one `i18n::Key` per English key. `cargo test -p namechanger-app` checks every text and surface pair of every accent at WCAG AA
 - Presets: `cargo test -p namechanger-core --test preset` loads and round-trips every `fixtures/presets/schema-N.toml`
 - Metadata: `cargo test -p namechanger-meta` reads every rule-model field from the correctness set and checks hashes against `shasum` and `md5`. Timings: `cargo run --release -p namechanger-meta --example bench -- exif 10000` and `-- cancel 1024`
 - Fixtures: `cargo xtask fixtures [correctness|demo|capacity|all] [--out <dir>]` writes the sets and prints one manifest digest per set. Two runs of the same commit print the same digests. See [fixtures/README.md](fixtures/README.md)
@@ -34,8 +35,8 @@ CI runs the three Rust checks on `macos-latest` and `ubuntu-latest`. Documentati
 ## Demo
 
 - Sample files: `cargo xtask fixtures demo` writes photos with EXIF, tagged MP3 and FLAC, PDFs with info, messy downloads and TV episodes to `.demo/demo/`. Rerun it to undo any rename made there
-- The window: `cargo run -p namechanger-app` opens an empty window titled NameChanger. `-- --spike [--rows N]` opens the milestone 02 spike: 100k generated names, 20 draggable rule rows, and an input that prefixes every new name. The real rule editor comes with milestone 08
-- Control socket: `NAMECHANGER_CONTROL=1` makes the app listen on `$TMPDIR/namechanger-<pid>.sock`, one JSON request per line: `windows`, `dispatch` (an action name such as `file_list::SelectNext`), `type`, `screenshot` (one window, by id, to an absolute PNG path). See `crates/namechanger-app/src/control.rs`. `NAMECHANGER_TIMING=1` prints the first-frame time on stderr
+- The window: `cargo run -p namechanger-app -- <paths>` opens the window and imports the paths with every subfolder, as a drop would; without paths it shows the empty drop target. Copy `.demo/demo` to a temp dir first when you mean to press Rename, and set `NAMECHANGER_DATA_DIR` to a temp dir so settings and the journal stay out of your real data dir. Typing in "Text before the name" prefixes every new name (the temporary input until milestone 09's editor)
+- Control socket: `NAMECHANGER_CONTROL=1` makes the app listen on `$TMPDIR/namechanger-<pid>.sock`, one JSON request per line: `windows`, `dispatch` (an action name such as `file_list::SelectNext`, `app::Apply`, `app::ThemeLight`, `app::LanguageGerman`), `type`, `resize` (content size in points), `screenshot` (one window, by id, to an absolute PNG path). See `crates/namechanger-app/src/control.rs`. Keyboard focus starts on the window; type `\t` until the action you need is available. `NAMECHANGER_TIMING=1` prints the first-frame time and, per keystroke in the Text input, the preview, compose and keystroke-to-paint times on stderr
 
 ## Gotchas
 
@@ -57,6 +58,8 @@ One line for each trap that cost an agent time and that no config reveals.
 - `Item::modified` must hold the full `st_mtime` with nanoseconds (`Timestamp::new(mtime, mtime_nsec)` or `Timestamp::try_from(metadata.modified())`). Apply compares it exactly, so a rounded value stops every apply with "changed since the preview".
 - Tests and scripts that apply must pass their own data dir to `Journal::open` or set `NAMECHANGER_DATA_DIR`, or they write into the real history.
 - gpui throttles frames in an inactive window. Activate the window before measuring frame times.
+- A new string goes into `locales/en.toml` and `locales/de.toml` in the same change; use it as `i18n::t(cx, Key::YourKey)`. A key no view uses is a dead-code warning, so remove strings with their last use.
+- `Settings::save` writes `<data dir>/settings.toml`. Scripted app runs that switch theme or language through the control socket change it too, so give them their own `NAMECHANGER_DATA_DIR`.
 
 ## Writing
 
