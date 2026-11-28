@@ -12,6 +12,7 @@ mod fields;
 mod file_list;
 mod i18n;
 mod inspector;
+mod os_open;
 mod preview;
 mod rule_rows;
 mod settings;
@@ -70,44 +71,45 @@ fn main() -> ExitCode {
         }
         paths.push(PathBuf::from(arg));
     }
-    gpui_platform::application()
-        .with_assets(theme::Assets)
-        .run(move |cx: &mut App| {
-            let settings = Settings::load();
-            cx.set_global(settings.language.resolve());
-            cx.set_reduce_motion(system::reduce_motion());
-            let dark = match settings.theme {
-                ThemeChoice::System => matches!(
-                    cx.window_appearance(),
-                    WindowAppearance::Dark | WindowAppearance::VibrantDark
-                ),
-                ThemeChoice::Dark => true,
-                ThemeChoice::Light => false,
-            };
-            theme::init(dark, settings.accent, cx);
-            file_list::bind_keys(cx);
-            rule_rows::bind_keys(cx);
-            workspace::bind_keys(cx);
-            cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
-            cx.on_action(|_: &Quit, cx| cx.quit());
-            cx.set_menus([Menu {
-                name: product::NAME.into(),
-                items: vec![
-                    MenuItem::action("Settings…", workspace::OpenSettings),
-                    MenuItem::separator(),
-                    MenuItem::action("Quit", Quit),
-                ],
-                disabled: false,
-            }]);
-            if control::enabled() {
-                control::listen(cx);
-            }
-            if let Err(error) = open_window(settings, paths, cx) {
-                eprintln!("cannot open the window: {error}");
-                cx.quit();
-            }
-            cx.activate(true);
-        });
+    let app = gpui_platform::application().with_assets(theme::Assets);
+    let opened = os_open::register(&app);
+    app.run(move |cx: &mut App| {
+        let settings = Settings::load();
+        cx.set_global(settings.language.resolve());
+        cx.set_reduce_motion(system::reduce_motion());
+        let dark = match settings.theme {
+            ThemeChoice::System => matches!(
+                cx.window_appearance(),
+                WindowAppearance::Dark | WindowAppearance::VibrantDark
+            ),
+            ThemeChoice::Dark => true,
+            ThemeChoice::Light => false,
+        };
+        theme::init(dark, settings.accent, cx);
+        file_list::bind_keys(cx);
+        rule_rows::bind_keys(cx);
+        workspace::bind_keys(cx);
+        cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
+        cx.on_action(|_: &Quit, cx| cx.quit());
+        cx.set_menus([Menu {
+            name: product::NAME.into(),
+            items: vec![
+                MenuItem::action("Settings…", workspace::OpenSettings),
+                MenuItem::separator(),
+                MenuItem::action("Quit", Quit),
+            ],
+            disabled: false,
+        }]);
+        if control::enabled() {
+            control::listen(cx);
+        }
+        if let Err(error) = open_window(settings, paths, cx) {
+            eprintln!("cannot open the window: {error}");
+            cx.quit();
+        }
+        os_open::listen(opened, cx);
+        cx.activate(true);
+    });
     ExitCode::SUCCESS
 }
 

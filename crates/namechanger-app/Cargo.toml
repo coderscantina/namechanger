@@ -23,6 +23,8 @@ raw-window-handle = { workspace = true }
 jiff = { workspace = true }
 # Settings in the data dir.
 toml = { workspace = true }
+# Hands paths the system opens in the app, from callbacks without an `App`, to the main thread.
+async-channel = "2.5"
 
 [build-dependencies]
 # Reads the locale catalogs to generate the typed string keys.

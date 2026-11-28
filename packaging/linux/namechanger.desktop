@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=NameChanger
+GenericName=Batch file renamer
+Comment=Rename many files and folders at once with a rule list
+Exec=namechanger-app %F
+Icon=namechanger
+Terminal=false
+Categories=Utility;FileTools;
+MimeType=inode/directory;application/octet-stream;
+Keywords=rename;batch;files;
