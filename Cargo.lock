@@ -3891,6 +3891,10 @@ dependencies = [
  "namechanger-core",
  "namechanger-fs",
  "namechanger-meta",
+ "objc2 0.6.5",
+ "raw-window-handle",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
