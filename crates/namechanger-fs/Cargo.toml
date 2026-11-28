@@ -10,3 +10,13 @@ repository.workspace = true
 [dependencies]
 namechanger-core = { workspace = true }
 namechanger-meta = { workspace = true }
+# Apply, volume facts and journal (milestone 05).
+jiff = { workspace = true }
+thiserror = { workspace = true }
+# renamex_np, renameat2, pathconf, statfs and flock. Already in the tree through std's deps.
+libc = "0.2.191"
+
+[dev-dependencies]
+# Apply, volume facts and journal (milestone 05).
+tempfile = { workspace = true }
+sha2 = { workspace = true }
