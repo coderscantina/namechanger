@@ -226,9 +226,10 @@ fn undo_skips_and_reports_files_changed_since() {
     plan(&journal, &paths, &mapping(&[("a", "x"), ("b", "y")]))
         .apply(&journal, &ApplyOptions::default())
         .expect("apply");
-    // `x` is replaced by another file under the same name.
-    std::fs::remove_file(root.path().join("x.txt")).expect("rm");
-    std::fs::write(root.path().join("x.txt"), "other").expect("write");
+    // `x` is replaced by another file under the same name. The new file is written before the
+    // old one goes, so ext4 can't hand it the freed inode (undo knows files by dev and inode).
+    std::fs::write(root.path().join("other.tmp"), "other").expect("write");
+    std::fs::rename(root.path().join("other.tmp"), root.path().join("x.txt")).expect("replace");
 
     let outcome = journal.undo(None, &ApplyOptions::default()).expect("undo");
     assert_eq!(outcome.done, 1);

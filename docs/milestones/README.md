@@ -42,7 +42,7 @@ Mark a milestone complete only after its acceptance criteria pass and an evidenc
 Found by agents and waiting for a task. Remove a line when it's fixed.
 
 - The DMG is 11.93 MB against 12 MB. Switch to LZFSE (`-format ULFO`) if it grows.
-- `namechanger-fs` and `namechanger-meta` both have an example named `bench` (cargo filename-collision warning).
 - At 1440 px the New name column truncates while the Status column and the empty Info pane keep their width.
 - Seen and left in the polish pass: faint empty-state border in dark, mid-word breaks in the inspector, raw regex as a custom Smart Extract summary, the floating inspector covering Rename at 960 px, the accent row wrapping in Settings.
+- Undo and recovery know files only by `dev` and `inode` (the journal's `Step` has no size or mtime). A file deleted and recreated under the same name can reuse the inode on ext4, and undo then renames the newcomer. Adding size and mtime to `journal::Step` closes it.
 - Object Recognition and Location rules need a 1.1 milestone with its own privacy design ([0008](../decisions/0008-offline-only-heavy-rules-deferred.md)).
