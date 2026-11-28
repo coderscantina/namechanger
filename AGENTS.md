@@ -22,6 +22,7 @@ Run the checks for the paths you changed. `rust-toolchain.toml` pins Rust 1.100.
 
 - Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
 - Presets: `cargo test -p namechanger-core --test preset` loads and round-trips every `fixtures/presets/schema-N.toml`
+- Metadata: `cargo test -p namechanger-meta` reads every rule-model field from the correctness set and checks hashes against `shasum` and `md5`. Timings: `cargo run --release -p namechanger-meta --example bench -- exif 10000` and `-- cancel 1024`
 - Fixtures: `cargo xtask fixtures [correctness|demo|capacity|all] [--out <dir>]` writes the sets and prints one manifest digest per set. Two runs of the same commit print the same digests. See [fixtures/README.md](fixtures/README.md)
 - The app pin: `cargo build -p namechanger-app`, and `grep -c '^name = "gpui-pre"$' Cargo.lock` prints 1. A second gpui means something pulled gpui from git
 
@@ -41,6 +42,8 @@ One line for each trap that cost an agent time and that no config reveals.
 - In a worktree, set `CARGO_TARGET_DIR=$HOME/.cache/namechanger-target`. `git worktree remove` deletes ignored files, so a `.demo/` tree inside a worktree is lost.
 - jiff is 1.0: `Zoned` is now `ZonedDateTime` and `Timestamp::to_zoned` is `to_zoned_datetime`. Examples written for jiff 0.2 don't compile.
 - Preset parsing deserializes each row from toml's spanned `DeTable`, because serde's internally tagged enums and `flatten` lose key spans and let unknown keys through. Keep new kinds in the dispatch in `preset.rs`.
+- lofty 0.25.5 does not compile with `default-features = false` (its ID3 code names the compression error unconditionally), so it keeps flate2.
+- `namechanger-meta` returns raw numbers (aperture `2.8`, shutter `0.004` s). Core formats `f2.8`, `1-250`, `35mm` where it evaluates parts; don't format in meta.
 - Cargo warns about unused dependencies for crates the scaffold declares ahead of use (regex and unicode in core, clap in the CLI, the inter-crate deps). The warnings are cargo's, clippy `-D warnings` ignores them, and they go away as milestones use the crates.
 
 ## Writing
