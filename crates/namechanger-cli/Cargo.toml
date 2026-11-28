@@ -1,0 +1,18 @@
+[package]
+name = "namechanger-cli"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "namechanger"
+path = "src/main.rs"
+
+[dependencies]
+namechanger-core = { workspace = true }
+namechanger-meta = { workspace = true }
+namechanger-fs = { workspace = true }
+clap = { workspace = true }

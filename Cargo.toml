@@ -1,0 +1,52 @@
+[workspace]
+members = ["crates/*"]
+resolver = "3"
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+publish = false
+repository = "https://github.com/coderscantina/namechanger"
+
+[workspace.metadata.namechanger]
+# Product names in one place (decision 0010). The code reads them from namechanger_core::product.
+name = "NameChanger"
+bundle-id = "com.coderscantina.namechanger"
+cli = "namechanger"
+
+[workspace.dependencies]
+namechanger-core = { path = "crates/namechanger-core" }
+namechanger-meta = { path = "crates/namechanger-meta" }
+namechanger-fs = { path = "crates/namechanger-fs" }
+# gpui-component 0.11.0 depends on the gpui-pre snapshot on crates.io (Zed f126950), not on Zed git.
+# A git gpui would build a second, incompatible gpui, so all three pin to the same exact snapshot.
+gpui = { package = "gpui-pre", version = "=0.3.14" }
+# The platform behind gpui::Application, same snapshot. Features are set in namechanger-app.
+gpui-platform = { package = "gpui-pre-platform", version = "=0.3.14" }
+gpui-component = "=0.11.0"
+# Dates for the Date part, Reformat Date and journal timestamps.
+jiff = { version = "1.0.3", features = ["serde"] }
+# Regular Expression change and Smart Extract. Linear time, no lookaround.
+regex = "1.13.2"
+# NFC comparison for conflicts and NFD for Remove Characters accents.
+unicode-normalization = "0.1.26"
+# Grapheme clusters for lengths and indices, word boundaries for Capitalize.
+unicode-segmentation = "1.13.3"
+serde = { version = "1.0.229", features = ["derive"] }
+# Journal lines.
+serde_json = "1.0.154"
+# Presets. Spans give line-numbered errors.
+toml = "1.2.3"
+clap = { version = "4.6.7", features = ["derive"] }
+thiserror = "2.0.21"
+# Fixture checksums.
+sha2 = "0.11.1"
+tempfile = "3.27.0"
+
+[profile.release]
+lto = "fat"
+codegen-units = 1
+strip = true
+opt-level = 3

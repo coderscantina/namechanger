@@ -1,0 +1,17 @@
+[package]
+name = "namechanger-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+repository.workspace = true
+
+[dependencies]
+namechanger-core = { workspace = true }
+namechanger-meta = { workspace = true }
+namechanger-fs = { workspace = true }
+gpui = { workspace = true }
+# font-kit: without it gpui renders no text. wayland and x11: the Linux backends.
+gpui-platform = { workspace = true, features = ["font-kit", "wayland", "x11"] }
+gpui-component = { workspace = true }

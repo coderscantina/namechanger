@@ -1,0 +1,169 @@
+schema = 1
+name = "Every kind"
+
+[[part]]
+kind = "date"
+source = "exif.taken"
+format = "YYYY-MM-DD"
+fallback = "undated"
+
+[[part]]
+kind = "text"
+text = " "
+
+[[part]]
+kind = "serializer"
+start = 10
+step = 5
+padding = 3
+scope = "folder"
+
+[[part]]
+kind = "original"
+enabled = false
+
+[[part.change]]
+kind = "find_replace"
+find = "IMG_"
+replace = ""
+occurrence = "first"
+case_sensitive = true
+
+[[part.change]]
+kind = "regex"
+pattern = '(\d+)-(\d+)'
+replace = "$2-$1"
+case_sensitive = false
+
+[[part.change]]
+kind = "insert"
+text = "x"
+at = "index"
+index = -2
+
+[[part.change]]
+kind = "insert"
+text = "-"
+at = "after"
+match = "Holiday"
+enabled = false
+
+[[part.change]]
+kind = "move"
+select = "range"
+from = 0
+length = 4
+to = "end"
+
+[[part.change]]
+kind = "move"
+select = "match"
+match = "Draft"
+to = "start"
+
+[[part.change]]
+kind = "move"
+select = "regex"
+pattern = 'v\d+'
+to = "index"
+index = 1
+
+[[part.change]]
+kind = "transform"
+case = "capitalize"
+
+[[part.change]]
+kind = "truncate"
+keep = "last"
+length = 20
+
+[[part.change]]
+kind = "remove_characters"
+accents = true
+punctuation = true
+brackets = true
+spaces = true
+brackets_content = true
+
+[[part.change]]
+kind = "date"
+from = ["DD.MM.YYYY", "YYYYMMDD"]
+to = "YYYY-MM-DD"
+
+[[part]]
+kind = "exif"
+field = "taken"
+format = "YYYY-MM-DD HH.mm.ss"
+fallback = "no date"
+
+[[part]]
+kind = "exif"
+field = "aperture"
+
+[[part]]
+kind = "audio"
+field = "track"
+padding = 2
+fallback = "00"
+
+[[part]]
+kind = "pdf"
+field = "created"
+format = "YYYY 'week' WW"
+
+[[part]]
+kind = "file"
+field = "size"
+size_unit = "MB"
+
+[[part]]
+kind = "file"
+field = "modified"
+format = "YYYYMMDD"
+
+[[part]]
+kind = "smart_extract"
+pattern = "episode"
+occurrence = "first"
+
+[[part]]
+kind = "smart_extract"
+pattern = "custom"
+regex = 'IMG_(\d{4})'
+occurrence = "last"
+fallback = "0000"
+
+[[part]]
+kind = "hash"
+algorithm = "sha256"
+length = 8
+case = "upper"
+fallback = "folder"
+
+[[part]]
+kind = "path_component"
+level = 2
+
+[[part]]
+kind = "path_component"
+relative = true
+separator = "_"
+
+[[part]]
+kind = "extension"
+mode = "set"
+text = "jpg"
+
+[[part.change]]
+kind = "transform"
+case = "lower"
+
+[[whole]]
+kind = "remove_characters"
+accents = true
+
+[[whole]]
+kind = "find_replace"
+find = "  "
+replace = " "
+occurrence = "all"

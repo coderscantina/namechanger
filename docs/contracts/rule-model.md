@@ -48,7 +48,7 @@ A metadata part whose field is missing for a file yields its `fallback` text (de
 | EXIF Metadata | `field` (`taken`, `camera_make`, `camera_model`, `lens_model`, `iso`, `aperture`, `shutter`, `focal_length`, `width`, `height`), `format` for `taken`, `fallback` | `iso` as `400`, `aperture` as `f2.8`, `shutter` as `1-250` (slash is illegal), `focal_length` as `35mm` |
 | Audio Metadata | `field` (`title`, `artist`, `album_artist`, `album`, `track`, `disc`, `year`, `genre`), `padding` for track and disc, `fallback` | The tag value |
 | PDF Metadata | `field` (`title`, `author`, `subject`, `created`, `pages`), `format` for `created`, `fallback` | The info dictionary or XMP value |
-| File Metadata | `field` (`size`, `kind`, `created`, `modified`), `format` for dates, `size_unit` (`auto`, `B`, `KB`, `MB`, `GB`), `fallback` | `size` as `1.2 MB` in `auto` |
+| File Metadata | `field` (`size`, `kind`, `created`, `modified`, `added` on macOS), `format` for dates, `size_unit` (`auto`, `B`, `KB`, `MB`, `GB`), `fallback` | `size` as `1.2 MB` in `auto` |
 | Smart Extract | `pattern` (built-in id or `custom`), `regex` when custom, `occurrence` (`first`, `last`), `fallback` | The matched token from the original stem |
 | Hash | `algorithm` (`md5`, `sha1`, `sha256`, `sha512`, `crc32`), `length` (hex characters to keep, default all), `case` (`lower`, `upper`) | Hex digest of the file contents. Folders yield the fallback |
 | Path Component | `level` (1 = parent folder, 2 = its parent, ...), or `relative = true` for the path from the import root joined by `separator`, `fallback` | The folder name |
