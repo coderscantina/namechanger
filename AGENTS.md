@@ -18,16 +18,19 @@ Read [docs/README.md](docs/README.md) and follow its reading order. The technica
 
 ## Checks
 
-Once milestone 01 scaffolds the workspace, run the checks for the paths you changed:
+Run the checks for the paths you changed. `rust-toolchain.toml` pins Rust 1.100.0 with rustfmt and clippy; if your default toolchain is older, rustup picks the pin up inside the repo.
 
 - Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
-- Fixtures and locales: the generator and drift check commands milestone 01 and 08 add.
+- Presets: `cargo test -p namechanger-core --test preset` loads and round-trips every `fixtures/presets/schema-N.toml`
+- Fixtures: `cargo xtask fixtures [correctness|demo|capacity|all] [--out <dir>]` writes the sets and prints one manifest digest per set. Two runs of the same commit print the same digests. See [fixtures/README.md](fixtures/README.md)
+- The app pin: `cargo build -p namechanger-app`, and `grep -c '^name = "gpui-pre"$' Cargo.lock` prints 1. A second gpui means something pulled gpui from git
 
-Documentation names a command only after the code adds it.
+CI runs the three Rust checks on `macos-latest` and `ubuntu-latest`. Documentation names a command only after the code adds it.
 
 ## Demo
 
-Filled in once the app runs: build command, the generated `.demo/` tree, how to drive a window for screenshots. The `demo` skill reads this section.
+- Sample files: `cargo xtask fixtures demo` writes photos with EXIF, tagged MP3 and FLAC, PDFs with info, messy downloads and TV episodes to `.demo/demo/`. Rerun it to undo any rename made there
+- The window: `cargo run -p namechanger-app` opens an empty window titled NameChanger. The rule editor, file list and a control socket for screenshots come with milestones 02 and 08
 
 ## Gotchas
 
@@ -36,6 +39,9 @@ One line for each trap that cost an agent time and that no config reveals.
 - gpui is the crates.io `gpui-pre` snapshot that gpui-component pins. Adding gpui from Zed git builds a second, incompatible gpui.
 - gpui needs the `font-kit` feature, otherwise no text renders (learned in Shot Studio).
 - In a worktree, set `CARGO_TARGET_DIR=$HOME/.cache/namechanger-target`. `git worktree remove` deletes ignored files, so a `.demo/` tree inside a worktree is lost.
+- jiff is 1.0: `Zoned` is now `ZonedDateTime` and `Timestamp::to_zoned` is `to_zoned_datetime`. Examples written for jiff 0.2 don't compile.
+- Preset parsing deserializes each row from toml's spanned `DeTable`, because serde's internally tagged enums and `flatten` lose key spans and let unknown keys through. Keep new kinds in the dispatch in `preset.rs`.
+- Cargo warns about unused dependencies for crates the scaffold declares ahead of use (regex and unicode in core, clap in the CLI, the inter-crate deps). The warnings are cargo's, clippy `-D warnings` ignores them, and they go away as milestones use the crates.
 
 ## Writing
 
