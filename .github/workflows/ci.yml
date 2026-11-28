@@ -1,0 +1,76 @@
+name: CI
+
+# Doc-only changes skip CI.
+on:
+  pull_request:
+    paths-ignore: &docs
+      - '**.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/*.md'
+      - 'LICENSE'
+  push:
+    branches:
+      - main
+    paths-ignore: *docs
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # A cached CI build is never incremental, and line tables keep backtraces readable at a
+  # fraction of the full debug info's compile and link time.
+  CARGO_INCREMENTAL: 0
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  rust:
+    name: Rust (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # What gpui links on Linux: fontconfig and freetype for text, Wayland, xkbcommon and xcb
+      # for windows and keys, and the Vulkan loader that wgpu opens at runtime.
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libfontconfig-dev libfreetype-dev libwayland-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libxcb-xkb-dev libx11-xcb-dev \
+            libvulkan1
+
+      # rust-toolchain.toml pins the version, rustfmt and clippy.
+      - name: Install Rust toolchain
+        run: rustup toolchain install
+
+      # One cache per OS, written by main and read by pull requests, so branches don't evict it.
+      # Saved after failing runs too, so the gpui build is not repeated after a red test.
+      - name: Cache Cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --no-fail-fast

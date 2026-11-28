@@ -1,0 +1,78 @@
+name: Bug report
+description: A rename or the app doesn't behave as expected
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. A report someone can reproduce without guessing saves hours, so please fill in as much as you can.
+  - type: input
+    id: version
+    attributes:
+      label: NameChanger version
+      description: The release tag or commit you are running.
+      placeholder: v26.12.1-abc1234
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - macOS
+        - Linux (Wayland)
+        - Linux (X11)
+    validations:
+      required: true
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version
+      description: macOS version, or Linux distribution and desktop.
+      placeholder: macOS 26.1 / Fedora 43 GNOME
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where does it happen?
+      options:
+        - App
+        - CLI
+        - Both
+    validations:
+      required: true
+  - type: textarea
+    id: rules
+    attributes:
+      label: Rule list
+      description: Save the rules as a preset and paste the TOML here. This field is rendered as code automatically.
+      render: toml
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include a few example file names.
+      placeholder: |
+        1. Add files named …
+        2. Add the rule …
+        3. See …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected names or behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual names or behavior
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error messages or screenshots
+      render: shell

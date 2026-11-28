@@ -1,0 +1,22 @@
+version: 2
+# Monthly, one grouped pull request per ecosystem. gpui-pre, gpui-pre-platform and
+# gpui-component are pinned exactly together and bumped by hand (decision 0003).
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      cargo:
+        patterns: ['*']
+    ignore:
+      - dependency-name: 'gpui-pre*'
+      - dependency-name: 'gpui-component*'
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']
