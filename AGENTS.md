@@ -24,6 +24,7 @@ Run the checks for the paths you changed. `rust-toolchain.toml` pins Rust 1.100.
 - Presets: `cargo test -p namechanger-core --test preset` loads and round-trips every `fixtures/presets/schema-N.toml`
 - Metadata: `cargo test -p namechanger-meta` reads every rule-model field from the correctness set and checks hashes against `shasum` and `md5`. Timings: `cargo run --release -p namechanger-meta --example bench -- exif 10000` and `-- cancel 1024`
 - Fixtures: `cargo xtask fixtures [correctness|demo|capacity|all] [--out <dir>]` writes the sets and prints one manifest digest per set. Two runs of the same commit print the same digests. See [fixtures/README.md](fixtures/README.md)
+- Import speed: `cargo run --release -p namechanger-fs --example import -- [folder] [runs]` imports the capacity set recursively and prints time to first batch, total and sort time
 - Engine speed: `cargo run --release -p xtask -- bench` composes 10k and 100k names for three name-only lists, with and without the conflict check, and marks the 10k compose rows against the 8 ms target
 - Apply and journal: `cargo test -p namechanger-fs` runs swaps, cycles, case-only and nested renames on the temp volume, undo and redo after a fresh `Journal::open`, and the 10k crash and recovery tests (`-- --nocapture` prints their tree checksums). `cargo test -p namechanger-fs --test apply -- --ignored` repeats the renames on a case-sensitive APFS image it creates and mounts with `hdiutil` (macOS only, detached at the end). Timings: `cargo run --release -p namechanger-fs --example bench -- 10000`
 - The app pin: `cargo build -p namechanger-app`, and `grep -c '^name = "gpui-pre"$' Cargo.lock` prints 1. A second gpui means something pulled gpui from git
@@ -47,6 +48,7 @@ One line for each trap that cost an agent time and that no config reveals.
 - Preset parsing deserializes each row from toml's spanned `DeTable`, because serde's internally tagged enums and `flatten` lose key spans and let unknown keys through. Keep new kinds in the dispatch in `preset.rs`.
 - Cargo warns about unused dependencies for crates the scaffold declares ahead of use (clap in the CLI, the inter-crate deps). The warnings are cargo's, clippy `-D warnings` ignores them, and they go away as milestones use the crates.
 - `cargo xtask bench` runs a debug build through the alias and says so; numbers only count from `cargo run --release -p xtask -- bench`.
+- `namechanger_fs::import` hands batches over in no particular order (parallel walk). Sort the list after importing, and keep the `seen` set in step when rows are removed or renamed, or a re-import skips or doubles them.
 - Serializer numbers follow the slice given to `Composer::compose`, so pass only the rows the filter shows. Filtered-out rows still belong in the `Folder` entries, or a rename onto one of them is missed.
 - lofty 0.25.5 does not compile with `default-features = false` (its ID3 code names the compression error unconditionally), so it keeps flate2.
 - `namechanger-meta` returns raw numbers (aperture `2.8`, shutter `0.004` s). Core formats `f2.8`, `1-250`, `35mm` where it evaluates parts; don't format in meta.

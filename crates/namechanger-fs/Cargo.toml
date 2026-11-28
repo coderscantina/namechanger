@@ -10,13 +10,19 @@ repository.workspace = true
 [dependencies]
 namechanger-core = { workspace = true }
 namechanger-meta = { workspace = true }
-# Apply, volume facts and journal (milestone 05).
 jiff = { workspace = true }
+regex = { workspace = true }
 thiserror = { workspace = true }
+unicode-normalization = { workspace = true }
 # renamex_np, renameat2, pathconf, statfs and flock. Already in the tree through std's deps.
 libc = "0.2.191"
 
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { workspace = true }
+objc2-foundation = { workspace = true }
+objc2-uniform-type-identifiers = { workspace = true, features = ["UTCoreTypes"] }
+
 [dev-dependencies]
-# Apply, volume facts and journal (milestone 05).
+xtask = { path = "../xtask" }
 tempfile = { workspace = true }
 sha2 = { workspace = true }
