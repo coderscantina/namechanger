@@ -3946,7 +3946,7 @@ dependencies = [
 
 [[package]]
 name = "namechanger-app"
-version = "0.0.0"
+version = "26.11.28"
 dependencies = [
  "async-channel",
  "gpui-component",
@@ -3969,7 +3969,7 @@ dependencies = [
 
 [[package]]
 name = "namechanger-cli"
-version = "0.0.0"
+version = "26.11.28"
 dependencies = [
  "clap",
  "jiff",
@@ -3985,7 +3985,7 @@ dependencies = [
 
 [[package]]
 name = "namechanger-core"
-version = "0.0.0"
+version = "26.11.28"
 dependencies = [
  "jiff",
  "regex",
@@ -3999,7 +3999,7 @@ dependencies = [
 
 [[package]]
 name = "namechanger-fs"
-version = "0.0.0"
+version = "26.11.28"
 dependencies = [
  "jiff",
  "libc",
@@ -4020,7 +4020,7 @@ dependencies = [
 
 [[package]]
 name = "namechanger-meta"
-version = "0.0.0"
+version = "26.11.28"
 dependencies = [
  "crc32fast",
  "infer",
@@ -8317,7 +8317,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.0.0"
+version = "26.11.28"
 dependencies = [
  "clap",
  "jiff",
