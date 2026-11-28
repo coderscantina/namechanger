@@ -41,9 +41,26 @@ serde_json = "1.0.154"
 toml = "1.2.3"
 clap = { version = "4.6.10", features = ["derive"] }
 thiserror = "2.0.21"
-# Fixture checksums.
+# Fixture checksums and the SHA-256 and SHA-512 hash parts.
 sha2 = "0.11.2"
 tempfile = "3.27.0"
+# EXIF from JPEG, TIFF-based RAW and HEIF. Pure Rust, one tiny dependency; meta feeds it only the header bytes.
+kamadak-exif = "0.6.2"
+# ID3v2, FLAC, MP4 and Ogg tags. Keeps its default flate2 feature: 0.25.5 does not compile without it.
+lofty = "0.25.5"
+# Hash parts. RustCrypto, same digest 0.11 as sha2.
+md-5 = "0.11.0"
+sha1 = "0.11.0"
+crc32fast = "1.5.6"
+# Inflate for compressed PDF xref and object streams. The same version flate2 already brings to the app.
+miniz_oxide = "0.9.1"
+# macOS file kind (UTI) and date added through NSURL resource values. Already in the app through gpui.
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSURL", "NSDate", "NSError", "NSObject"] }
+objc2-uniform-type-identifiers = { version = "0.3.2", default-features = false, features = ["std", "UTType"] }
+# Linux file kind: MIME from magic bytes, then from the extension. No default features (cfb for old Office files).
+infer = { version = "0.22.0", default-features = false, features = ["alloc"] }
+mime_guess = "2.0.5"
 
 [profile.release]
 lto = "fat"

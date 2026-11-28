@@ -106,7 +106,73 @@
       "name": "sha2",
       "version": "0.11.2",
       "license": "MIT OR Apache-2.0",
-      "purpose": "Fixture manifest checksums (xtask only)"
+      "purpose": "Fixture manifest checksums (xtask), SHA-256 and SHA-512 hash parts (meta)"
+    },
+    {
+      "name": "kamadak-exif",
+      "version": "0.6.2",
+      "license": "BSD-2-Clause",
+      "purpose": "EXIF from JPEG, TIFF-based RAW and HEIF headers"
+    },
+    {
+      "name": "lofty",
+      "version": "0.25.5",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "Audio tags: ID3v2, Vorbis comments (FLAC, Ogg, Opus), MP4 ilst"
+    },
+    {
+      "name": "md-5",
+      "version": "0.11.0",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "MD5 hash part"
+    },
+    {
+      "name": "sha1",
+      "version": "0.11.0",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "SHA-1 hash part"
+    },
+    {
+      "name": "crc32fast",
+      "version": "1.5.6",
+      "license": "MIT OR Apache-2.0",
+      "purpose": "CRC32 hash part"
+    },
+    {
+      "name": "miniz_oxide",
+      "version": "0.9.1",
+      "license": "MIT OR Zlib OR Apache-2.0",
+      "purpose": "Inflate for compressed PDF xref and object streams"
+    },
+    {
+      "name": "objc2",
+      "version": "0.6.5",
+      "license": "MIT",
+      "purpose": "macOS only: Objective-C runtime for the NSURL file kind and date added lookup"
+    },
+    {
+      "name": "objc2-foundation",
+      "version": "0.3.2",
+      "license": "MIT",
+      "purpose": "macOS only: NSURL resource values for file kind and date added"
+    },
+    {
+      "name": "objc2-uniform-type-identifiers",
+      "version": "0.3.2",
+      "license": "Zlib OR Apache-2.0 OR MIT",
+      "purpose": "macOS only: the UTI string of a file's content type"
+    },
+    {
+      "name": "infer",
+      "version": "0.22.0",
+      "license": "MIT",
+      "purpose": "Linux only: MIME type from magic bytes"
+    },
+    {
+      "name": "mime_guess",
+      "version": "2.0.5",
+      "license": "MIT",
+      "purpose": "Linux only: MIME type from the extension"
     },
     {
       "name": "tempfile",
