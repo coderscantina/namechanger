@@ -15,6 +15,7 @@ mod exif;
 mod fields;
 mod file;
 mod hash;
+mod kind;
 mod pdf;
 mod time;
 
@@ -31,6 +32,7 @@ use namechanger_core::{
 };
 
 pub use hash::{HashError, hash_file, hash_reader};
+pub use kind::kind_name;
 
 use fields::FieldSet;
 

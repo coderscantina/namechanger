@@ -74,3 +74,7 @@ Converted from the fixtures with `sips` and `ffmpeg` 8 into a scratch dir and re
 - Real camera RAW files (DNG, CR2, NEF, ARW): no generated fixtures exist and personal files are off limits. They are TIFF-based and go through the same path as the `sips` TIFF, limited to the first 512 KiB.
 - The floor machine (M1 Air) and a cold OS page cache.
 - PNG and WebP EXIF are not read; the rule model does not ask for them.
+
+## Follow-up: readable kind name
+
+`FileField::Kind` still holds the type identifier (`com.adobe.pdf`, `application/pdf`), because the kind filter in `namechanger-fs` maps from it and core's `Field` and `Value` types stay as they are. `namechanger_meta::kind_name(identifier: &str) -> String` turns it into the name people read. On macOS it asks `UTType` for `localizedDescription`, which follows the system language ("PDF document", "PDF-Dokument"); types without a description (unknown extensions are dynamic types) give "Document", as Finder does. On Linux it uses a small table of common MIME types, else the MIME subtype. Tests cover pdf, jpeg, folder and an unknown type; the Linux table test has not run on Linux (see above).
