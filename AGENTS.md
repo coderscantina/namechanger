@@ -23,7 +23,7 @@ Run the checks for the paths you changed. `rust-toolchain.toml` pins Rust 1.100.
 - Rust: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`
 - Locales: `cargo xtask locales` lists keys that `crates/namechanger-app/locales/de.toml` lacks or adds against `en.toml`. The app build fails on the same drift, because `build.rs` generates one `i18n::Key` per English key. `cargo test -p namechanger-app` checks every text and surface pair of every accent at WCAG AA
 - Presets: `cargo test -p namechanger-core --test preset` loads and round-trips every `fixtures/presets/schema-N.toml`
-- Metadata: `cargo test -p namechanger-meta` reads every rule-model field from the correctness set and checks hashes against `shasum` and `md5`. Timings: `cargo run --release -p namechanger-meta --example bench -- exif 10000` and `-- cancel 1024`
+- Metadata: `cargo test -p namechanger-meta` reads every rule-model field from the correctness set and checks hashes against `shasum` and `md5`. Timings: `cargo run --release -p namechanger-meta --example meta-bench -- exif 10000` and `-- cancel 1024`
 - Fixtures: `cargo xtask fixtures [correctness|demo|capacity|all] [--out <dir>]` writes the sets and prints one manifest digest per set. Two runs of the same commit print the same digests. See [fixtures/README.md](fixtures/README.md)
 - CLI: `cargo test -p namechanger-cli` runs the built binary on a generated correctness set with its own data dir: preset fixtures, dry run checksums, undo and redo, conflicts, JSON lines, recovery
 - Import speed: `cargo run --release -p namechanger-fs --example import -- [folder] [runs]` imports the capacity set recursively and prints time to first batch, total and sort time

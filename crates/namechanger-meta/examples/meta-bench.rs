@@ -1,8 +1,8 @@
 //! Milestone 04 timings. Run in release:
 //!
 //! ```sh
-//! cargo run --release -p namechanger-meta --example bench -- exif 10000
-//! cargo run --release -p namechanger-meta --example bench -- cancel 1024
+//! cargo run --release -p namechanger-meta --example meta-bench -- exif 10000
+//! cargo run --release -p namechanger-meta --example meta-bench -- cancel 1024
 //! ```
 //!
 //! `exif N` copies the fixture JPEG N times into a temp dir and loads the EXIF date twice:

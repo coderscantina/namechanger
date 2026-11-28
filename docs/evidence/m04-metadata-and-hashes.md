@@ -43,7 +43,7 @@ No crate in `cargo tree -p namechanger-meta` has network code.
 
 ## Timings
 
-`cargo run --release -p namechanger-meta --example bench -- exif 10000`, three runs, each a fresh process so the metadata cache starts empty. The 10,000 files are copies of the fixture JPEG written just before the load, so the **OS page cache is warm**; `purge` needs root and was not run. Stat calls to build the items are outside the timing, as `namechanger-fs` does them during import. 10 workers (one per core).
+`cargo run --release -p namechanger-meta --example meta-bench -- exif 10000`, three runs, each a fresh process so the metadata cache starts empty. The 10,000 files are copies of the fixture JPEG written just before the load, so the **OS page cache is warm**; `purge` needs root and was not run. Stat calls to build the items are outside the timing, as `namechanger-fs` does them during import. 10 workers (one per core).
 
 | Run | Cold, first load | Warm, from cache |
 | --- | --- | --- |
@@ -51,7 +51,7 @@ No crate in `cargo tree -p namechanger-meta` has network code.
 | 2 | 121.7 ms | 5.4 ms |
 | 3 | 121.3 ms | 6.4 ms |
 
-`cargo run --release -p namechanger-meta --example bench -- cancel 1024`: SHA-256 of a 1024 MiB file, cancelled 200 ms into the hash.
+`cargo run --release -p namechanger-meta --example meta-bench -- cancel 1024`: SHA-256 of a 1024 MiB file, cancelled 200 ms into the hash.
 
 | Run | Cancel to return | Full hash, uncancelled |
 | --- | --- | --- |
