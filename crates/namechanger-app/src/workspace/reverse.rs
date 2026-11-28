@@ -151,24 +151,15 @@ impl Workspace {
                 let options = ApplyOptions::default();
                 let outcome = match &op {
                     Op::Undo(id) | Op::UndoEntry(id) => journal.undo(Some(id), &options),
-                    Op::Redo(id) => {
-                        // Redo takes the newest undo; the stack's must be that one, or another
-                        // window or the CLI changed the history meanwhile.
-                        let newest = journal
-                            .history()
-                            .map_err(|error| error.to_string())?
-                            .into_iter()
-                            .find(|entry| entry.redoable)
-                            .map(|entry| entry.id);
-                        if newest.as_ref() != Some(id) {
-                            return Err(String::new());
-                        }
-                        journal.redo(&options)
-                    }
-                    Op::RedoNewest => journal.redo(&options),
+                    Op::Redo(id) => journal.redo(Some(id), &options),
+                    Op::RedoNewest => journal.redo(None, &options),
                     Op::Recover(id, how) => journal.recover(id, *how, &options),
                 }
-                .map_err(|error| error.to_string())?;
+                .map_err(|error| match error {
+                    // Another window or the CLI redid it or applied since.
+                    namechanger_fs::Error::NotRedoable(_) => String::new(),
+                    error => error.to_string(),
+                })?;
                 let moves = find_moves(&items);
                 Ok(Done { op, outcome, moves })
             }

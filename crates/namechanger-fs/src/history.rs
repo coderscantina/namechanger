@@ -4,7 +4,9 @@ use std::collections::HashMap;
 
 use jiff::Timestamp;
 
-use crate::journal::{ApplyOptions, Error, Footer, Journal, KEEP, Outcome, in_use, read_summary};
+use crate::journal::{
+    ApplyOptions, Error, Footer, Journal, KEEP, Outcome, in_use, items_that_ran, read_summary,
+};
 
 /// One journal entry as the history shows it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,8 +38,11 @@ pub enum EntryState {
         step: u64,
         error: String,
     },
-    /// No footer: the process died. See [`Journal::recover`].
-    Interrupted,
+    /// No footer: the process died. `done` of the entry's items had a rename run, worked out
+    /// from where the files are now, as [`Journal::recover`] does.
+    Interrupted {
+        done: u64,
+    },
 }
 
 impl Journal {
@@ -58,7 +63,9 @@ impl Journal {
                 Some(Footer::Complete) => EntryState::Complete,
                 Some(Footer::Stopped { step, error }) => EntryState::Stopped { step, error },
                 None if in_use(&path)? => continue,
-                None => EntryState::Interrupted,
+                None => EntryState::Interrupted {
+                    done: items_that_ran(&path)?,
+                },
             };
             let kind = match header.undoes {
                 None => EntryKind::Apply,
@@ -123,7 +130,7 @@ impl Journal {
                 .find(|entry| entry.undoable)
                 .ok_or(Error::NothingToUndo)?,
         };
-        if target.state == EntryState::Interrupted {
+        if matches!(target.state, EntryState::Interrupted { .. }) {
             return Err(Error::Interrupted(target.id.clone()));
         }
         if !target.undoable {
@@ -132,15 +139,25 @@ impl Journal {
         self.reverse(&target.id, options)
     }
 
-    /// Reverses the newest undo that no apply has followed.
-    pub fn redo(&self, options: &ApplyOptions) -> Result<Outcome, Error> {
+    /// Reverses undo entry `id`, or the newest undo that no apply has followed. An `id` that
+    /// is no longer redoable, because an apply followed or it was redone, is refused.
+    pub fn redo(&self, id: Option<&str>, options: &ApplyOptions) -> Result<Outcome, Error> {
         let history = self.history()?;
-        let target = history
-            .iter()
-            .find(|entry| entry.redoable)
-            .ok_or(Error::NothingToRedo)?;
-        if target.state == EntryState::Interrupted {
+        let target = match id {
+            Some(id) => history
+                .iter()
+                .find(|entry| entry.id == id)
+                .ok_or_else(|| Error::NotFound(id.to_owned()))?,
+            None => history
+                .iter()
+                .find(|entry| entry.redoable)
+                .ok_or(Error::NothingToRedo)?,
+        };
+        if matches!(target.state, EntryState::Interrupted { .. }) {
             return Err(Error::Interrupted(target.id.clone()));
+        }
+        if !target.redoable {
+            return Err(Error::NotRedoable(target.id.clone()));
         }
         self.reverse(&target.id, options)
     }

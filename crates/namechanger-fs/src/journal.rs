@@ -63,6 +63,8 @@ pub enum Error {
     InUse(String),
     #[error("journal entry {0} is undone already")]
     NotUndoable(String),
+    #[error("journal entry {0} is not an undo that can be redone")]
+    NotRedoable(String),
     #[error("nothing to undo")]
     NothingToUndo,
     #[error("nothing to redo")]
@@ -202,7 +204,7 @@ impl Journal {
     /// Newest first. Run before anything that applies.
     pub fn pending_recovery(&self) -> Result<Vec<crate::Entry>, Error> {
         let mut pending = self.history()?;
-        pending.retain(|entry| entry.state == crate::EntryState::Interrupted);
+        pending.retain(|entry| matches!(entry.state, crate::EntryState::Interrupted { .. }));
         Ok(pending)
     }
 
@@ -451,6 +453,20 @@ fn steps_that_ran(entry: &Parsed) -> Vec<bool> {
         }
     }
     ran
+}
+
+/// Items of an interrupted entry with at least one step that ran, by where the files are now.
+pub(crate) fn items_that_ran(path: &Path) -> Result<u64, Error> {
+    let entry = read_entry(path)?;
+    let ran = steps_that_ran(&entry);
+    let items: HashSet<(u64, u64)> = entry
+        .steps
+        .iter()
+        .zip(ran)
+        .filter(|(_, ran)| *ran)
+        .map(|(step, _)| (step.dev, step.ino))
+        .collect();
+    Ok(items.len() as u64)
 }
 
 /// Entry names by inode, as stored (exact case and Unicode form).

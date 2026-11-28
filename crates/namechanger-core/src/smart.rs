@@ -19,6 +19,9 @@ enum Kind {
     Regex {
         regex: Regex,
         bound: Bound,
+        /// Skip matches that are dates Reformat Date recognizes (`09.01.2024` is no version),
+        /// unless they start with `v`.
+        not_dates: bool,
     },
 }
 
@@ -44,7 +47,12 @@ impl Extractor {
             let regex = cell
                 .get_or_init(|| Regex::new(source).expect("built-in patterns compile"))
                 .clone();
-            Some(Self(Kind::Regex { regex, bound }))
+            let not_dates = pattern == SmartPattern::Version;
+            Some(Self(Kind::Regex {
+                regex,
+                bound,
+                not_dates,
+            }))
         };
         match pattern {
             SmartPattern::Date => Some(Self(Kind::Date)),
@@ -75,6 +83,7 @@ impl Extractor {
         Ok(Self(Kind::Regex {
             regex: Regex::new(source)?,
             bound: Bound::None,
+            not_dates: false,
         }))
     }
 
@@ -89,8 +98,22 @@ impl Extractor {
                 };
                 pick.map(|m| &text[m.range.clone()])
             }
-            Kind::Regex { regex, bound } => {
-                let mut tokens = tokens(regex, *bound, text);
+            Kind::Regex {
+                regex,
+                bound,
+                not_dates,
+            } => {
+                let dates = if *not_dates {
+                    scan_matcher().find(text)
+                } else {
+                    Vec::new()
+                };
+                let mut tokens = tokens(regex, *bound, text).filter(|range| {
+                    text[range.clone()].starts_with(['v', 'V'])
+                        || !dates.iter().any(|date| {
+                            date.range.start < range.end && range.start < date.range.end
+                        })
+                });
                 match occurrence {
                     Edge::First => tokens.next(),
                     Edge::Last => tokens.last(),
@@ -264,6 +287,11 @@ mod tests {
             (Version, "app v1.2.3 build", First, Some("v1.2.3")),
             (Version, "lib 1.2", First, Some("1.2")),
             (Version, "tool 1.2.3-beta", First, Some("1.2.3-beta")),
+            (Version, "Scan 09.01.2024", First, None),
+            (Version, "Minutes 12.31.2024 and 01.02.24", Last, None),
+            (Version, "Notes 09.01.2024 v1.2", First, Some("v1.2")),
+            (Version, "Release v2024.09.01", First, Some("v2024.09.01")),
+            (Version, "Build 1.31.2024", First, Some("1.31.2024")),
             (Resolution, "Show.S01E02.1080p.mkv", First, Some("1080p")),
             (Resolution, "Movie 4K HDR", First, Some("4K")),
             (Resolution, "Movie 2160p", First, Some("2160p")),

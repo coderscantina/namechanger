@@ -47,7 +47,7 @@ Warnings and conflicts are typed reasons in core (`Warning`, `Conflict` in `name
 | Original Name | none | The original stem |
 | Date | `source` (`created`, `modified`, `added`, `exif.taken`, `now`), `format`, `fallback` | The date in the format. `added` is macOS only; on Linux it falls back. `modified` comes from the item, `now` is the time the preview started, the same for every file |
 | Serializer | `start` (default 1), `step` (default 1), `padding` (minimum digits, default 0), `scope` (`list` or `folder`) | The file's number. With `folder` scope the count restarts in every parent folder. Numbers follow display order and skip filtered-out rows: the caller passes only the rows shown. A negative number keeps its sign in front of the padding (`-07`) |
-| EXIF Metadata | `field` (`taken`, `camera_make`, `camera_model`, `lens_model`, `iso`, `aperture`, `shutter`, `focal_length`, `width`, `height`), `format` for `taken`, `fallback` | `iso` as `400`, `aperture` as `f2.8`, `shutter` as `1-250` (slash is illegal), `focal_length` as `35mm` |
+| EXIF Metadata | `field` (`taken`, `camera_make`, `camera_model`, `lens_model`, `iso`, `aperture`, `shutter`, `focal_length`, `width`, `height`), `format` for `taken`, `fallback` | `iso` as `400`, `aperture` as `f2.8`, `shutter` as `1-250` (slash is illegal), `focal_length` as `35mm`. For MP4 and MOV movies `taken` is Apple's `com.apple.quicktime.creationdate` (local time with its offset) when present, else the `mvhd` creation time (UTC) |
 | Audio Metadata | `field` (`title`, `artist`, `album_artist`, `album`, `track`, `disc`, `year`, `genre`), `padding` for track and disc, `fallback` | The tag value |
 | PDF Metadata | `field` (`title`, `author`, `subject`, `created`, `pages`), `format` for `created`, `fallback` | The info dictionary or XMP value |
 | File Metadata | `field` (`size`, `kind`, `created`, `modified`, `added` on macOS), `format` for dates, `size_unit` (`auto`, `B`, `KB`, `MB`, `GB`), `fallback` | `size` as `1.2 MB` in `auto`: decimal units (1 KB = 1000 B) as Finder shows them, one decimal with a trailing `.0` dropped, bytes as `512 B`. `size` and `modified` come from the item. `kind` is the readable name (`namechanger_meta::kind_name` of the type identifier): the localized system name such as "PDF document" on macOS, a short English one on Linux. The identifier itself (UTI or MIME type, which the kind filter maps from) is the separate metadata field `Field::TypeId`, filled in the same lookup. Presets cannot name it |
@@ -69,7 +69,7 @@ Built-in, each a named regex with a test table in core. A built-in match never s
 | `date` | Any format Reformat Date recognizes | `2024-09-01`, `09.01.2024` |
 | `episode` | `S01E02`, `s1e2`, `1x02` | `S01E02` |
 | `track` | A leading track number of up to three digits, optionally after `track` | `07` in `07 - Song` and in `track07 Song` |
-| `version` | `v1.2.3`, `1.2`, `1.2.3-beta` | `v1.2.3` |
+| `version` | `v1.2.3`, `1.2`, `1.2.3-beta`, but no date that `date` finds (`09.01.2024`, `01.02.24`) unless it starts with `v` | `v1.2.3` |
 | `resolution` | `720p`, `1080p`, `2160p`, `4K`, `8K` | `1080p` |
 | `counter` | The digits after a camera prefix (`IMG`, `DSC`, `DSCN`, `DSCF`, `PXL`, `MVI`, `VID`, `GOPR`, `DJI`, then an optional `_` or `-`) | `1234` in `IMG_1234`, `20240902` in `PXL_20240902_101500000` |
 | `year` | A standalone 19xx or 20xx | `1997` |

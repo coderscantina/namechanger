@@ -31,7 +31,7 @@ use namechanger_core::{
     Composer, Conflict, Context as ComposeContext, Field, NoMetadata, Preset, RowResult, RuleList,
     Status,
 };
-use namechanger_fs::{ApplyOptions, Entry, Journal, SortBy};
+use namechanger_fs::{ApplyOptions, Entry, Journal, NamingSettings, SortBy};
 use namechanger_meta::{CancelToken, Meta};
 
 use crate::batch::Batch;
@@ -261,7 +261,7 @@ impl Workspace {
         let filter_bar = cx.new(|_| FilterBar::default());
         let meta = Arc::new(Meta::new());
         let mut context = ComposeContext::new(Timestamp::now(), TimeZone::system());
-        context.extensions.double = settings.double_extensions.clone();
+        context.extensions.double = settings.naming.double_extensions.clone();
         let editor = cx.new(|cx| {
             let mut editor = RuleEditor::new(&rules, meta.clone(), cx);
             editor.set_extensions(context.extensions.clone());
@@ -324,12 +324,12 @@ impl Workspace {
                 |this, input, event: &InputEvent, window, cx| {
                     if let InputEvent::PressEnter { .. } = event {
                         let text = input.read(cx).value().to_string();
-                        if let Some(extension) = Settings::double_extension(&text) {
+                        if let Some(extension) = NamingSettings::double_extension(&text) {
                             input.update(cx, |input, cx| input.set_value("", window, cx));
                             this.change_settings(
                                 |s| {
-                                    if !s.double_extensions.contains(&extension) {
-                                        s.double_extensions.push(extension);
+                                    if !s.naming.double_extensions.contains(&extension) {
+                                        s.naming.double_extensions.push(extension);
                                     }
                                 },
                                 window,
@@ -617,6 +617,7 @@ impl Workspace {
         }
         let roots = self.batch.roots().to_vec();
         self.batch.clear();
+        self.meta.clear();
         self.batch_changed(cx);
         self.run_import(roots, cx);
     }
@@ -923,8 +924,8 @@ impl Workspace {
         let before = self.settings.clone();
         change(&mut self.settings);
         self.settings.save();
-        if self.settings.double_extensions != before.double_extensions {
-            self.context.extensions.double = self.settings.double_extensions.clone();
+        if self.settings.naming.double_extensions != before.naming.double_extensions {
+            self.context.extensions.double = self.settings.naming.double_extensions.clone();
             let extensions = self.context.extensions.clone();
             self.editor
                 .update(cx, |editor, _| editor.set_extensions(extensions));

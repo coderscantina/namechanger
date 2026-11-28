@@ -34,7 +34,8 @@ pub fn run(args: RenameArgs) -> Result<ExitCode> {
     let composer = Composer::new(&preset.rules);
     load(&meta, &items, composer.fields())?;
     let folders = folders_of(&items)?;
-    let context = Context::new(Timestamp::now(), TimeZone::system());
+    let mut context = Context::new(Timestamp::now(), TimeZone::system());
+    context.extensions.double = store::naming()?.double_extensions;
     let rows = composer.preview(&items, &meta, &folders, &context);
     let rule_errors: Vec<String> = composer.errors().iter().map(reasons::rule_error).collect();
 

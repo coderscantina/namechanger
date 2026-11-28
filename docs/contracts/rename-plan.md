@@ -62,8 +62,8 @@ One file per apply in `<data dir>/journal/<id>.jsonl`, where `<id>` is a sortabl
 3. One `done` line per step as it completes: `{"done":n}`.
 4. A footer: `{"complete":true}` or `{"stopped":n,"error":"..."}`.
 
-Undo writes its own journal file whose header names the entry it reverses (`"undoes":"<id>"`). Redo reverses an undo the same way. The history is the list of journal files; the app and the CLI read the same one. The newest 100 entries are kept.
+Undo writes its own journal file whose header names the entry it reverses (`"undoes":"<id>"`). Redo reverses an undo the same way: the newest redoable undo, or a given one while no apply has followed it and it has not been redone. The history is the list of journal files; the app and the CLI read the same one. The newest 100 entries are kept.
 
-**Recovery:** at launch, and before any CLI command that applies, a journal without a footer means an apply was interrupted. The user is offered to roll back its `done` steps or finish the remaining ones. Temp names from step 3 are always resolved by recovery.
+**Recovery:** at launch, and before any CLI command that applies, a journal without a footer means an apply was interrupted. The user is offered to roll back its `done` steps or finish the remaining ones, and is told how far it got: how many of the entry's items had a rename run ("40 of 65"), worked out from where the files are now, since the last `done` lines may not have been written. Temp names from step 3 are always resolved by recovery.
 
 **Undo** reverses the `done` steps of an entry in reverse order, with the same identity checks and exclusive renames. A step whose file is gone or changed is skipped and reported; the rest proceed. Undo also restores the rule list from the header.

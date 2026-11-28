@@ -216,31 +216,137 @@ fn movie_metadata(created: Option<Timestamp>) -> Metadata {
 /// Seconds between 1904-01-01 and 1970-01-01, the epochs of QuickTime and Unix.
 const QUICKTIME_EPOCH: i64 = 2_082_844_800;
 
-/// The creation time in the `mvhd` box, in UTC as the format defines. Skips other top-level
-/// boxes, `mdat` included, by seeking. Zero means unset.
+/// Apple's creation date key in a movie's `keys` box: local time with its offset, the time the
+/// camera recorded. Exports and edits keep it, while they often reset `mvhd`.
+const APPLE_CREATION_DATE: &[u8] = b"com.apple.quicktime.creationdate";
+
+/// Most bytes of an `mvhd`, `meta` or `udta` box read into memory; bigger ones are skipped.
+const SMALL_BOX: u64 = 1024 * 1024;
+
+/// The creation time of a movie: Apple's `com.apple.quicktime.creationdate` in `moov/meta` or
+/// `moov/udta/meta` when present, else the `mvhd` time, in UTC as the format defines (zero
+/// means unset). Skips other boxes, `mdat` and the track tables included, by seeking.
 fn movie_created(reader: &mut BufReader<File>) -> io::Result<Option<Timestamp>> {
     reader.seek(SeekFrom::Start(0))?;
     let Some(moov) = find_box(reader, b"moov", u64::MAX)? else {
         return Ok(None);
     };
-    let Some(mvhd) = find_box(reader, b"mvhd", moov)? else {
-        return Ok(None);
+    let mut utc = None;
+    let mut apple = None;
+    let mut walked = 0u64;
+    while walked < moov {
+        let Some((kind, payload, size)) = next_box(reader)? else {
+            break;
+        };
+        let wanted = matches!(&kind, b"mvhd" | b"meta" | b"udta");
+        if wanted && payload <= SMALL_BOX {
+            let mut body = vec![0; payload as usize];
+            reader.read_exact(&mut body)?;
+            match &kind {
+                b"mvhd" => utc = mvhd_created(&body),
+                b"meta" => apple = apple.or_else(|| apple_created(&body)),
+                _ => {
+                    apple = apple.or_else(|| {
+                        boxes(&body)
+                            .filter(|(kind, _)| kind == b"meta")
+                            .find_map(|(_, meta)| apple_created(meta))
+                    })
+                }
+            }
+        } else if size == u64::MAX {
+            break;
+        } else {
+            reader.seek_relative(i64::try_from(payload).map_err(io::Error::other)?)?;
+        }
+        walked = walked.saturating_add(size);
+    }
+    Ok(apple.or(utc))
+}
+
+fn mvhd_created(body: &[u8]) -> Option<Timestamp> {
+    let seconds = if *body.first()? == 1 {
+        u64::from_be_bytes(body.get(4..12)?.try_into().ok()?)
+    } else {
+        u64::from(u32::from_be_bytes(body.get(4..8)?.try_into().ok()?))
     };
-    let mut header = [0u8; 12];
-    if mvhd < 12 || reader.read_exact(&mut header).is_err() {
+    if seconds == 0 {
+        return None;
+    }
+    let unix = i64::try_from(seconds).ok()? - QUICKTIME_EPOCH;
+    Timestamp::from_second(unix).ok()
+}
+
+/// Apple's creation date from the payload of a `meta` box: the `keys` box names it, the
+/// `ilst` item with that 1-based index holds it as UTF-8 text.
+fn apple_created(meta: &[u8]) -> Option<Timestamp> {
+    // QuickTime's `meta` has no version and flags, the ISO one (and ffmpeg's) does.
+    let meta = match meta.get(..4) {
+        Some([0, 0, 0, 0]) => &meta[4..],
+        _ => meta,
+    };
+    let (_, keys) = boxes(meta).find(|(kind, _)| kind == b"keys")?;
+    let count = u32::from_be_bytes(keys.get(4..8)?.try_into().ok()?);
+    let mut entries = keys.get(8..)?;
+    let mut index = None;
+    for number in 1..=count {
+        let size = u32::from_be_bytes(entries.get(..4)?.try_into().ok()?) as usize;
+        let entry = entries.get(4..size)?;
+        if entry.starts_with(b"mdta") && &entry[4..] == APPLE_CREATION_DATE {
+            index = Some(number);
+            break;
+        }
+        entries = &entries[size..];
+    }
+    let index = index?.to_be_bytes();
+    let (_, ilst) = boxes(meta).find(|(kind, _)| kind == b"ilst")?;
+    let (_, item) = boxes(ilst).find(|(kind, _)| *kind == index)?;
+    let (_, data) = boxes(item).find(|(kind, _)| kind == b"data")?;
+    // Type and locale, then the value.
+    let text = std::str::from_utf8(data.get(8..)?).ok()?;
+    apple_date(text.trim_end_matches('\0').trim())
+}
+
+/// `2024-09-01T14:03:00+0200`, as iPhones write it, or with `+02:00` or `Z`.
+fn apple_date(text: &str) -> Option<Timestamp> {
+    text.parse()
+        .ok()
+        .or_else(|| Timestamp::strptime("%Y-%m-%dT%H:%M:%S%z", text).ok())
+}
+
+/// Sibling boxes in memory, as (kind, payload). Stops at a box that does not fit.
+fn boxes(mut data: &[u8]) -> impl Iterator<Item = ([u8; 4], &[u8])> {
+    std::iter::from_fn(move || {
+        let size = u32::from_be_bytes(data.get(..4)?.try_into().ok()?) as usize;
+        let kind: [u8; 4] = data.get(4..8)?.try_into().ok()?;
+        let payload = data.get(8..size)?;
+        data = &data[size..];
+        Some((kind, payload))
+    })
+}
+
+/// Reads the next box header: its kind, payload size and whole size (`u64::MAX` for a box that
+/// runs to the end of the file). `None` at the end or at a broken header.
+fn next_box(reader: &mut BufReader<File>) -> io::Result<Option<([u8; 4], u64, u64)>> {
+    let mut header = [0u8; 8];
+    if reader.read_exact(&mut header).is_err() {
         return Ok(None);
     }
-    let seconds = if header[0] == 1 {
-        u64::from_be_bytes(header[4..12].try_into().unwrap_or_default())
-    } else {
-        u64::from(u32::from_be_bytes(
-            header[4..8].try_into().unwrap_or_default(),
-        ))
-    };
-    let unix = i64::try_from(seconds).ok().map(|s| s - QUICKTIME_EPOCH);
-    Ok(unix
-        .filter(|_| seconds != 0)
-        .and_then(|unix| Timestamp::from_second(unix).ok()))
+    let mut size = u64::from(u32::from_be_bytes([
+        header[0], header[1], header[2], header[3],
+    ]));
+    let mut header_len = 8;
+    if size == 1 {
+        let mut large = [0u8; 8];
+        reader.read_exact(&mut large)?;
+        size = u64::from_be_bytes(large);
+        header_len = 16;
+    } else if size == 0 {
+        size = u64::MAX;
+    }
+    let kind = [header[4], header[5], header[6], header[7]];
+    Ok(size
+        .checked_sub(header_len)
+        .map(|payload| (kind, payload, size)))
 }
 
 /// Walks sibling boxes within `limit` bytes from the current position and stops inside the
@@ -248,27 +354,10 @@ fn movie_created(reader: &mut BufReader<File>) -> io::Result<Option<Timestamp>> 
 fn find_box(reader: &mut BufReader<File>, kind: &[u8; 4], limit: u64) -> io::Result<Option<u64>> {
     let mut walked = 0u64;
     while walked < limit {
-        let mut header = [0u8; 8];
-        if reader.read_exact(&mut header).is_err() {
-            return Ok(None);
-        }
-        let mut size = u64::from(u32::from_be_bytes([
-            header[0], header[1], header[2], header[3],
-        ]));
-        let mut header_len = 8;
-        if size == 1 {
-            let mut large = [0u8; 8];
-            reader.read_exact(&mut large)?;
-            size = u64::from_be_bytes(large);
-            header_len = 16;
-        } else if size == 0 {
-            // The box runs to the end of the file.
-            size = u64::MAX;
-        }
-        let Some(payload) = size.checked_sub(header_len) else {
+        let Some((found, payload, size)) = next_box(reader)? else {
             return Ok(None);
         };
-        if &header[4..8] == kind {
+        if &found == kind {
             return Ok(Some(payload));
         }
         if size == u64::MAX {
@@ -278,4 +367,43 @@ fn find_box(reader: &mut BufReader<File>, kind: &[u8; 4], limit: u64) -> io::Res
         walked = walked.saturating_add(size);
     }
     Ok(None)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn apple_dates_take_either_offset_form() {
+        let want: Timestamp = "2024-09-01T14:03:00Z".parse().expect("timestamp");
+        assert_eq!(apple_date("2024-09-01T16:03:00+0200"), Some(want));
+        assert_eq!(apple_date("2024-09-01T16:03:00+02:00"), Some(want));
+        assert_eq!(apple_date("2024-09-01T14:03:00Z"), Some(want));
+        assert_eq!(apple_date("2024-09-01 16:03"), None);
+    }
+
+    /// QuickTime's own `meta` layout, as iPhones write it: no version and flags.
+    #[test]
+    fn apple_meta_without_version_flags() {
+        let boxed = |kind: &[u8], body: &[u8]| {
+            let mut out = ((body.len() + 8) as u32).to_be_bytes().to_vec();
+            out.extend_from_slice(kind);
+            out.extend_from_slice(body);
+            out
+        };
+        let mut keys = vec![0, 0, 0, 0, 0, 0, 0, 2];
+        keys.extend(boxed(b"mdta", b"com.apple.quicktime.make"));
+        keys.extend(boxed(b"mdta", APPLE_CREATION_DATE));
+        let value = [&[0, 0, 0, 1, 0, 0, 0, 0][..], b"2024-09-01T16:03:00+0200"].concat();
+        let ilst = [
+            boxed(
+                &1u32.to_be_bytes(),
+                &boxed(b"data", b"\0\0\0\x01\0\0\0\0Apple"),
+            ),
+            boxed(&2u32.to_be_bytes(), &boxed(b"data", &value)),
+        ]
+        .concat();
+        let meta = [boxed(b"keys", &keys), boxed(b"ilst", &ilst)].concat();
+        assert_eq!(apple_created(&meta), "2024-09-01T14:03:00Z".parse().ok());
+    }
 }

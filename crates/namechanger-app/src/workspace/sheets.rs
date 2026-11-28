@@ -112,6 +112,7 @@ impl Workspace {
         let p = theme::tokens(cx).p;
         let language = i18n::language(cx);
         let settings = &self.settings;
+        let naming = &settings.naming;
         let section = |title: Key, body: AnyElement| {
             div()
                 .flex()
@@ -224,7 +225,7 @@ impl Workspace {
             .items_center()
             .gap_1p5()
             .children(
-                settings
+                naming
                     .double_extensions
                     .iter()
                     .enumerate()
@@ -253,7 +254,8 @@ impl Workspace {
                                             let extension = extension.clone();
                                             this.change_settings(
                                                 |s| {
-                                                    s.double_extensions
+                                                    s.naming
+                                                        .double_extensions
                                                         .retain(|other| *other != extension)
                                                 },
                                                 window,
@@ -383,7 +385,7 @@ impl Workspace {
                 )),
                 p.warning,
             ),
-            EntryState::Interrupted => (
+            EntryState::Interrupted { .. } => (
                 Some(language.text(Key::HistoryInterrupted).to_owned()),
                 p.danger,
             ),
@@ -466,6 +468,10 @@ impl Workspace {
             &mut date,
         );
         let count = entry.items as usize;
+        let done = match entry.state {
+            EntryState::Interrupted { done } => done,
+            _ => entry.items,
+        };
         let (one, other) = match entry.kind {
             EntryKind::Apply => (Key::RecoveryApplyOne, Key::RecoveryApplyOther),
             EntryKind::Undo { .. } | EntryKind::Redo { .. } => {
@@ -474,7 +480,11 @@ impl Workspace {
         };
         let body = language.fill(
             if count == 1 { one } else { other },
-            &[("count", &language.number(count as u64)), ("date", &date)],
+            &[
+                ("count", &language.number(count as u64)),
+                ("done", &language.number(done)),
+                ("date", &date),
+            ],
         );
         let more = (entries.len() > 1).then(|| {
             language.fill(

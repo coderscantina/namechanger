@@ -60,3 +60,7 @@ Each schema version keeps a fixture preset under `fixtures/presets/` that must l
 ## Files
 
 Presets live in `<data dir>/presets/<slug>.toml`, one file per preset, named after `name`. The CLI accepts any path to a preset file as well.
+
+The slug is `name` in lowercase with every run of other characters than letters and digits turned into one `-` (`Photos by date` is `photos-by-date.toml`, an empty slug is `preset`). One store in `namechanger_fs::presets` lists, reads, saves, renames, duplicates, deletes, imports and exports them for the app and the CLI alike.
+
+A preset gives the same names in the app and the CLI because both read the naming settings from `<data dir>/settings.toml` (`namechanger_fs::NamingSettings`): `double_extensions`, the list of double extensions kept whole, lowercase without the leading dot, defaulting to `tar.gz`, `tar.bz2`, `tar.xz`, `tar.zst`. The app keeps its own keys (theme, language, accent, import options) in the same file; the CLI ignores them and fails on a file that does not parse.
