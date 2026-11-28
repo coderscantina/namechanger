@@ -18,13 +18,14 @@ pub mod model;
 mod pick;
 pub mod summary;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use gpui::{
-    App, ClickEvent, Context, DispatchPhase, Entity, EventEmitter, FocusHandle, Focusable,
+    App, Bounds, ClickEvent, Context, DispatchPhase, Entity, EventEmitter, FocusHandle, Focusable,
     FontWeight, KeyBinding, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
     Point, ScrollHandle, SharedString, Subscription, Window, actions, canvas, div, point,
     prelude::*, px, svg,
@@ -163,6 +164,13 @@ pub struct RuleEditor {
     origin: Rc<Cell<Point<Pixels>>>,
     /// The open row's editor height, measured at the last paint.
     body: Rc<Cell<Pixels>>,
+    /// Where a date format field was at the last paint, so its token reference opens under
+    /// it at its width and fits the window.
+    field: Rc<Cell<Bounds<Pixels>>>,
+    /// Rows whose summary was cut off at the last paint; they show it in full in a tooltip.
+    truncated: Rc<RefCell<HashSet<RowId>>>,
+    /// Scroll the open row into view once its editor has been measured.
+    reveal: bool,
     scroll: ScrollHandle,
     focus: FocusHandle,
 }
@@ -200,6 +208,9 @@ impl RuleEditor {
             drag: None,
             origin: Rc::default(),
             body: Rc::default(),
+            field: Rc::default(),
+            truncated: Rc::default(),
+            reveal: false,
             scroll: ScrollHandle::new(),
             focus: cx.focus_handle().tab_stop(true),
         }
@@ -517,6 +528,7 @@ impl RuleEditor {
             cx.emit(EditorEvent::Expanded);
         }
         self.form.focus_first = true;
+        self.reveal = true;
         self.history.break_run();
         self.refresh_sample(cx);
         window.focus(&self.focus, cx);
@@ -1022,6 +1034,8 @@ impl RuleEditor {
             .children(toggle)
             .child(
                 div()
+                    .id(("summary", id))
+                    .relative()
                     .flex_1()
                     .min_w_0()
                     .truncate()
@@ -1033,6 +1047,12 @@ impl RuleEditor {
                         label.text_color(p.danger)
                     })
                     .when(!enabled, |label| label.line_through())
+                    .when(self.truncated.borrow().contains(&id), |label| {
+                        let full = summary.clone();
+                        label
+                            .tooltip(move |window, cx| Tooltip::new(full.clone()).build(window, cx))
+                    })
+                    .child(self.measure_summary(id, summary.clone()))
                     .child(summary),
             )
             .children(alert)
@@ -1117,6 +1137,65 @@ impl RuleEditor {
             .into_any_element()
     }
 
+    /// Notes at paint whether the row's summary fits its line, for the tooltip on cut-off rows.
+    fn measure_summary(&self, id: RowId, summary: SharedString) -> impl IntoElement + use<> {
+        let truncated = self.truncated.clone();
+        canvas(
+            move |bounds, window, _| {
+                let style = window.text_style();
+                let size = style.font_size.to_pixels(window.rem_size());
+                let width = window
+                    .text_system()
+                    .shape_line(summary.clone(), size, &[style.to_run(summary.len())], None)
+                    .width;
+                let cut = width > bounds.size.width + px(0.5);
+                let changed = if cut {
+                    truncated.borrow_mut().insert(id)
+                } else {
+                    truncated.borrow_mut().remove(&id)
+                };
+                if changed {
+                    window.refresh();
+                }
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .size_full()
+    }
+
+    /// Scrolls the list so the open row and its editor show, once the editor is measured.
+    fn reveal_expanded(&mut self, places: &[(RowId, Point<Pixels>)]) {
+        let body = self.body.get();
+        let Some(id) = self.expanded.filter(|_| self.reveal && body > Pixels::ZERO) else {
+            return;
+        };
+        self.reveal = false;
+        let Some(at) = places
+            .iter()
+            .find(|(other, _)| *other == id)
+            .map(|(_, at)| at.y)
+        else {
+            return;
+        };
+        let viewport = self.scroll.bounds().size.height;
+        let offset = self.scroll.offset();
+        // The list sits inside the scroll area's 12 px padding.
+        let pad = px(12.);
+        let top = pad + at;
+        let bottom = top + RULE_ROW - GAP + body + pad;
+        let shown_top = -offset.y;
+        let new_top = if bottom > shown_top + viewport {
+            (bottom - viewport).min(top - pad)
+        } else if top - pad < shown_top {
+            top - pad
+        } else {
+            return;
+        };
+        self.scroll
+            .set_offset(point(offset.x, -new_top.max(Pixels::ZERO)));
+    }
+
     fn render_palette(&self, cx: &mut Context<Self>) -> Option<impl IntoElement + use<>> {
         let palette = self.palette.as_ref()?;
         let t = theme::tokens(cx);
@@ -1140,8 +1219,8 @@ impl RuleEditor {
                     .items_center()
                     .gap_3()
                     .rounded(px(6.))
-                    .when(chosen, |row| row.bg(p.selected))
-                    .when(!chosen, |row| row.hover(|style| style.bg(p.hover)))
+                    .when(chosen, |row| row.bg(p.chosen))
+                    .when(!chosen, |row| row.hover(|style| style.bg(p.chosen)))
                     .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(cx.listener(move |this, _: &ClickEvent, window, cx| {
                         if let Some(palette) = this.palette.as_mut() {
@@ -1270,6 +1349,7 @@ impl Render for RuleEditor {
             SLIDE
         };
         self.slides.layout(places.iter().copied(), duration);
+        self.reveal_expanded(&places);
         if let Some(drag) = &self.drag {
             let head = drag.head();
             let base = drag.block()[0].depth;

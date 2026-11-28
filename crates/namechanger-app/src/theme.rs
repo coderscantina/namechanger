@@ -356,7 +356,8 @@ pub fn apply(dark: bool, accent: AccentId, cx: &mut App) {
         colors.secondary_hover = p.selected.into();
         colors.secondary_active = p.selected.into();
         colors.secondary_foreground = p.text.into();
-        colors.accent = p.selected.into();
+        // Menu highlights and ghost button hovers: `chosen` shows on the overlay in dark mode.
+        colors.accent = p.chosen.into();
         colors.accent_foreground = p.text.into();
         colors.ring = tokens.accent.into();
         colors.caret = tokens.accent.into();

@@ -105,3 +105,67 @@ Not verified:
 - Linux: not built or run. Nothing here branches on the platform; `getuid` and the 104-byte check apply there too (Linux allows 108, so the fallback kicks in slightly early).
 - A movie straight from an iPhone: the QuickTime `meta` layout is covered by a hand-built box, not a real camera file.
 - The recovery sheet and the redo path were not driven in the running app; the strings and the journal calls behind them are tested.
+
+## Polish pass
+
+A fresh-eyes pass over the whole app before the 1.0 gate, on branch `task/polish-ui` on top of `9c0eb1b`. Debug builds for the screenshots, a release build for the timings. Same machine (Apple M1 Pro, 32 GB, macOS 27.2.1, not the M1 Air floor machine), Rust 1.100.0, `gpui-pre =0.3.14`, `gpui-component =0.11.0`, no new dependencies. Own target dir `~/.cache/namechanger-target-ui` (another worktree changed the same crates).
+
+Fixture: `cargo xtask fixtures demo` (digest `ff37837a…592678a`, 75 entries), copied to a fresh scratch folder with its own `NAMECHANGER_DATA_DIR` for every run. Driver: scratch Python on the control socket. The tour per run: empty window, import, the `⌘K` search, a photo preset built by hand (Date taken with the token reference open, a space, Number, Original off, lowercase extension, saved as "Photos by date"), a music preset (Artist, " - ", Track, " ", Title, saved as "Music"), Reformat Date with its scan, Smart Extract picked from `Show.Name.S01E01`, the presets popover, the inspector, Rename, `⌘Z`, History, conflicts with the next one selected, Make unique, filter chips, settings. Plus Tab through every stop, the toolbar and row menus, the recovery sheet after a crash test.
+
+Coverage: layout depends on language and width, color on theme, so the tour ran as dark English and light German, each at 1440x900 and 960x600: every language at every width, every theme at every width. Every shot was looked at. They are in `docs/evidence/polish/` as `<scene>-<theme>-<lang>-<width>.png`, plus `fix-*.png` and `recovery-*.png`.
+
+### The six known issues
+
+| Issue | Result |
+| --- | --- |
+| `⌘K` search: highlighted row invisible on dark popovers | Fixed: the chosen row and hover use `chosen`, like the presets popover (`palette-*`). The same flaw was in gpui-component's menus and every ghost button hover, which use its `accent` color, set to `selected`; that is `chosen` now (`fix-menu-highlight-dark-en-1440.png`). The token reference rows hovered with `hover`, also darker than the overlay; now `chosen` |
+| Date token reference pops out past the Rules pane | Fixed: it opens right under the format field at the field's width, measured at paint (`tokens-*`). Where the window leaves less room below, its list scrolls instead of the card sliding up over the field (it covered the field at 960x600 before) |
+| Truncated rule row summaries | Fixed: a summary cut off by the column shows in full in a tooltip; one that fits has none. Whether it fits is measured at paint (`fix-summary-tooltip-dark-en-1440.png`) |
+| Opened editor at 960x600 off screen | Fixed: opening a row scrolls the list so the open row shows, whole if it fits, else from its top (`fix-reveal-dark-en-960.png`, `photo-number-*-960`, `smart-*-960`) |
+| Typing latency on 10k files | No app fix needed, see below |
+| Reduce motion while running | gpui has no notification for it (only `App::set_reduce_motion`). The app reads `accessibilityDisplayShouldReduceMotion` again whenever its window becomes active, which covers the real path: the switch is in System Settings, so the user comes back to the app after changing it. Not verified by flipping the system switch |
+
+### Typing on 10k files
+
+Release build, one demo JPEG copied to 10,000 names in one folder, a Text part, 14 keystrokes 300 ms apart, `NAMECHANGER_TIMING=1`. The timing line gained `frame_ms`, the keystroke's frame from render start to paint. `shown_ms` also holds the wait for the next display refresh (up to 16.7 ms at 60 Hz), so the work per keystroke is `compose_ms + frame_ms`.
+
+The machine was never idle: other agents were compiling the whole time (load average 4 to 6). Two things moved the numbers more than any code: macOS runs a background app's main thread about twice as slow, and the scripts' host app took the foreground back within a second. With the app brought forward before every keystroke:
+
+| Run | compose_ms median (max) | frame_ms median (max) | shown_ms median (max) |
+| --- | --- | --- | --- |
+| Frontmost, load 4.2 | 5.1 (12.4) | 3.3 (5.6) | 19.2 (20.9) |
+| Frontmost, load 4.7 | 8.3 (11.8) | 4.4 (7.7) | 19.0 (20.3) |
+| Background (for comparison), load 4.5 | 11.6 (14.8) | 4.8 (5.5) | 17.0 (26.0) |
+
+Uncontended keystrokes (13 of 14 in the first run) take 5.0 ms to compose and 3.2 ms to draw: 8.3 ms of work, half a frame, and the new names are in the first frame after the keystroke. Under the parallel builds a keystroke reaches about 12 + 5 = 17 to 19 ms. Of the handler time, `Composer::preview` is all but 0.1 ms; the app's own share is the frame, 3 to 5 ms for the whole window. So on this machine a keystroke fits one frame when the CPU is free, and the cost that pushes it over under load is core's preview, out of scope here (the parallel compose follow-up from milestone 08 still applies).
+
+### Found in the tour and fixed
+
+- **Inspector stale after Rename**: the selected row kept showing the old name and path (`invoice (1).pdf` after it became `4.pdf`). The inspector now follows the batch whenever its rows change.
+- **Apply bar result line went stale**: "Renamed 65 files. ⌘Z puts the old names back." stayed after the next rule edit, when `⌘Z` takes back the edit instead; "Put back 65 old names" stayed through applying other presets and Make unique. The line now belongs to the rules it was reported with and goes with the next rule edit; filters and sorting keep it.
+- **Invisible focus on the file list**: Tab reached the list with no selected row and nothing showed. A list reached with no selection selects its first row, which shows the focus ring, and fills the inspector and the open editor's result line right after import.
+- **Inspector dates wrapped**: "2024-09-01 / 14:50" broke over two lines because the hidden `+` kept its width beside every value. The `+` now lies over the value's end on hover, so values use the full width.
+- **German status reasons truncated** in the 200 px status column: "Gleicher Name wie eine and…" is now "Name kommt doppelt vor", "Name im Ordner schon vergeben" "Name im Ordner vergeben", "Die Regeln enthalten einen Fehler" "Fehler in den Regeln".
+- The control socket's `mouse` gained `hover` (a move with no button), so hover states and tooltips can be captured; `move` holds the button down and never showed them.
+
+### Seen and left
+
+- **Empty window**: the dashed border (`rule` on `surface`) is faint in dark mode, by the tokens. Left: it is the design's quiet drop target and the sentence and Open button carry it.
+- **Inspector file name** breaks mid-word when it has no spaces ("Show.Name.S01E01.720p.WEB.m / kv"). Left: wrapping keeps the whole name readable; a break at dots would need a custom text element.
+- **Smart Extract with a custom pattern** summarizes as the raw regex. Correct, but cryptic for a first-time user; "Smart extract, custom pattern" would read better. Left because it changes the summary wording design for every pattern row.
+- **The floating inspector at 960 px** covers the Rename button until `⌘I` closes it. Left: it is the overlay the design asks for below 1180 px.
+- **Settings accent row** wraps to two lines (four and two swatches) at the sheet's width. Left: nothing clips, and a wider sheet is a layout change.
+- **The add field in Settings** (double extensions) is filled with `frame`, darker than the sheet in dark mode, as every input on an overlay is. It reads as a field; left with the shared input style.
+- **The ⌘K highlight** with `chosen` is quiet in dark mode (one lightness step over `overlay`). It shows, as the token's AA rule allows; a stronger tint would need a new token.
+
+### Checks
+
+`cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (app crate: 53 tests) and `cargo xtask locales` (en and de have the same keys) pass.
+
+### Not verified
+
+- Tooltips were captured for the cut-off summary only; the others were read in code.
+- Reduce motion: the re-read on activation was not exercised by switching the system setting.
+- An idle machine for the timings, and the M1 Air floor machine.
+- Linux: not built. The activation re-read calls `gsettings` there, a short process on the main thread each time the window becomes active.
+- The open panel and Finder drops (modal or outside the app); import was driven through command-line paths, the same code.

@@ -7,7 +7,8 @@ use std::sync::Arc;
 use gpui::{
     App, ClickEvent, ClipboardItem, Context, EventEmitter, FocusHandle, Focusable, FontWeight,
     HighlightStyle, KeyBinding, MouseButton, MouseDownEvent, ScrollStrategy, SharedString,
-    StyledText, UniformListScrollHandle, Window, actions, div, prelude::*, svg, uniform_list,
+    StyledText, Subscription, UniformListScrollHandle, Window, actions, div, prelude::*, svg,
+    uniform_list,
 };
 use namechanger_core::{RowResult, Status};
 use namechanger_fs::SortBy;
@@ -67,10 +68,19 @@ pub struct FileList {
     sort: (SortBy, bool),
     scroll: UniformListScrollHandle,
     focus: FocusHandle,
+    _focus_in: Subscription,
 }
 
 impl FileList {
-    pub fn new(cx: &mut Context<Self>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let focus = cx.focus_handle().tab_stop(true);
+        // A list reached by Tab shows where the keyboard is: the first row is selected, with
+        // the focus ring.
+        let focus_in = cx.on_focus(&focus, window, |this: &mut Self, _, cx| {
+            if this.selected.is_none() {
+                this.select(0, cx);
+            }
+        });
         Self {
             old: Arc::from([]),
             new: Arc::from([]),
@@ -78,7 +88,8 @@ impl FileList {
             selected: None,
             sort: (SortBy::Name, false),
             scroll: UniformListScrollHandle::new(),
-            focus: cx.focus_handle().tab_stop(true),
+            focus,
+            _focus_in: focus_in,
         }
     }
 
