@@ -163,6 +163,8 @@ pub struct Workspace {
     /// When the last keystroke in the text input arrived and how long its compose took, until
     /// the frame that shows it is painted. Printed with `NAMECHANGER_TIMING=1`.
     typed: Option<(Instant, Duration)>,
+    /// How long the last main-thread `Composer::preview` took, for the same timing line.
+    preview_time: Duration,
     focus: FocusHandle,
     /// Focus to move on the next render, for changes that happen without a window at hand.
     pending_focus: Option<FocusHandle>,
@@ -249,6 +251,7 @@ impl Workspace {
             applying: None,
             poll: None,
             typed: None,
+            preview_time: Duration::ZERO,
             focus: cx.focus_handle(),
             pending_focus: None,
             _subscriptions: subscriptions,
@@ -330,7 +333,9 @@ impl Workspace {
         let shown = self.batch.shown().clone();
         if preview::fast_path(&composer, shown.len()) {
             self.latest.supersede();
+            let started = Instant::now();
             let rows = composer.preview(&shown, &NoMetadata, self.batch.folders(), &self.context);
+            self.preview_time = started.elapsed();
             self.show_preview(rows, cx);
             return;
         }
@@ -383,11 +388,16 @@ impl Workspace {
         let rows: Arc<[RowResult]> = rows.into();
         self.files
             .update(cx, |files, cx| files.set_previews(rows.clone(), cx));
-        self.preview = Preview {
-            rows,
-            renamed,
-            conflicts,
-        };
+        let old = std::mem::replace(
+            &mut self.preview,
+            Preview {
+                rows,
+                renamed,
+                conflicts,
+            },
+        );
+        // Freeing 10k names costs the frame about a millisecond; the background can do it.
+        cx.background_spawn(async move { drop(old) }).detach();
         cx.notify();
     }
 
@@ -1191,6 +1201,7 @@ impl Render for Workspace {
         let t = theme::tokens(cx);
         let p = t.p;
         let typed = self.typed.take();
+        let preview_time = self.preview_time;
         let rows = self.batch.shown().len();
         let timing = canvas(
             |_, _, _| {},
@@ -1200,7 +1211,8 @@ impl Render for Workspace {
                     && crate::timing_enabled()
                 {
                     eprintln!(
-                        "timing: keystroke rows={rows} compose_ms={:.2} shown_ms={:.2}",
+                        "timing: keystroke rows={rows} preview_ms={:.2} compose_ms={:.2} shown_ms={:.2}",
+                        preview_time.as_secs_f64() * 1e3,
                         compose.as_secs_f64() * 1e3,
                         at.elapsed().as_secs_f64() * 1e3,
                     );
