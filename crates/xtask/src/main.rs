@@ -26,6 +26,8 @@ enum Task {
     },
     /// Compose 10k and 100k names for name-only rule lists. Run it on a release build.
     Bench,
+    /// Check that the app's English and German catalogs have the same keys.
+    Locales,
 }
 
 #[derive(Clone, Copy, clap::ValueEnum)]
@@ -43,6 +45,7 @@ fn main() -> ExitCode {
             bench::print(&bench::run());
             return ExitCode::SUCCESS;
         }
+        Task::Locales => return xtask::locales::run(),
     };
     let sets = match set {
         Which::Correctness => vec![Set::Correctness],
