@@ -1,5 +1,6 @@
 //! File fields: size and modified from the item, created from the birth time (`statx` on
-//! Linux), kind as a UTI on macOS and a MIME type on Linux, and added on macOS only.
+//! Linux), kind as a type identifier (a UTI on macOS, a MIME
+//! type on Linux; `kind_name` gives the readable name), and added on macOS only.
 
 use std::fs;
 use std::io;
