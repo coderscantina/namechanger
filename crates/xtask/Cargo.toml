@@ -9,6 +9,7 @@ repository.workspace = true
 
 [dependencies]
 clap = { workspace = true }
+namechanger-core = { workspace = true }
 jiff = { workspace = true }
 sha2 = { workspace = true }
 

@@ -8192,6 +8192,7 @@ version = "0.0.0"
 dependencies = [
  "clap",
  "jiff",
+ "namechanger-core",
  "sha2 0.11.2",
  "tempfile",
 ]
