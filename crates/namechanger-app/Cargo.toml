@@ -15,3 +15,10 @@ gpui = { workspace = true }
 # font-kit: without it gpui renders no text. wayland and x11: the Linux backends.
 gpui-platform = { workspace = true, features = ["font-kit", "wayland", "x11"] }
 gpui-component = { workspace = true }
+# The control socket's requests and replies, and the window id for screenshots.
+serde = { workspace = true }
+serde_json = { workspace = true }
+raw-window-handle = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = { workspace = true }

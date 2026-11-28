@@ -32,7 +32,8 @@ CI runs the three Rust checks on `macos-latest` and `ubuntu-latest`. Documentati
 ## Demo
 
 - Sample files: `cargo xtask fixtures demo` writes photos with EXIF, tagged MP3 and FLAC, PDFs with info, messy downloads and TV episodes to `.demo/demo/`. Rerun it to undo any rename made there
-- The window: `cargo run -p namechanger-app` opens an empty window titled NameChanger. The rule editor, file list and a control socket for screenshots come with milestones 02 and 08
+- The window: `cargo run -p namechanger-app` opens an empty window titled NameChanger. `-- --spike [--rows N]` opens the milestone 02 spike: 100k generated names, 20 draggable rule rows, and an input that prefixes every new name. The real rule editor comes with milestone 08
+- Control socket: `NAMECHANGER_CONTROL=1` makes the app listen on `$TMPDIR/namechanger-<pid>.sock`, one JSON request per line: `windows`, `dispatch` (an action name such as `file_list::SelectNext`), `type`, `screenshot` (one window, by id, to an absolute PNG path). See `crates/namechanger-app/src/control.rs`. `NAMECHANGER_TIMING=1` prints the first-frame time on stderr
 
 ## Gotchas
 
@@ -48,6 +49,9 @@ One line for each trap that cost an agent time and that no config reveals.
 - Serializer numbers follow the slice given to `Composer::compose`, so pass only the rows the filter shows. Filtered-out rows still belong in the `Folder` entries, or a rename onto one of them is missed.
 - lofty 0.25.5 does not compile with `default-features = false` (its ID3 code names the compression error unconditionally), so it keeps flate2.
 - `namechanger-meta` returns raw numbers (aperture `2.8`, shutter `0.004` s). Core formats `f2.8`, `1-250`, `35mm` where it evaluates parts; don't format in meta.
+- `gpui_component::init` lists every installed font (over 100 ms of startup) unless the theme already names its families. `theme::init` installs a theme naming Geist before calling it; keep that order.
+- On macOS, RSS includes about 80 MB of shared system framework pages that any AppKit window maps. Compare memory by physical footprint (`vmmap --summary <pid>`), see the milestone 02 evidence.
+- gpui throttles frames in an inactive window. Activate the window before measuring frame times.
 
 ## Writing
 
