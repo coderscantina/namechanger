@@ -82,7 +82,7 @@ Looked at and fixed during the run: the sheets let clicks through to the list (n
 
 ## Library polish
 
-Branch `task/polish-libs`, from `9c0eb1b`, commits `c90b539` to `3f35aab`. Apple M1 Pro 32 GB, macOS 27.2.1 (not the M1 Air floor machine), Rust 1.100.0, ffmpeg 8 from Homebrew. Own target dir `~/.cache/namechanger-target-libs`, since the app worktree changes the same crates.
+Branch `task/polish-libs`, from `9c0eb1b`, commits `c90b539` to `3f35aab`. Apple M1 Pro 32 GB, macOS 27.2.1 (not the M1 Air floor machine), Rust 1.100.0, ffmpeg 9.1 from Homebrew. Own target dir `~/.cache/namechanger-target-libs`, since the app worktree changes the same crates.
 
 What changed:
 
@@ -98,7 +98,7 @@ What changed:
 Commands and results:
 
 - `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`: clean. `cargo test --workspace`: 186 passed, 1 ignored (the APFS image test). `cargo xtask locales`: same keys in en and de.
-- New tests: `presets` (duplicate counts up, import refuses then replaces), `settings` in fs (the app's file shape, a bad value), the app's `settings` round trip read back by `NamingSettings::load`, `cli::the_double_extensions_of_the_app_settings_apply` (the binary gives `Show.nfo.TXT` by default and `Show.NFO.TXT` once the app's `settings.toml` lists `nfo.txt`, matching an in-process compose with the same settings), the CLI recovery message ("1 of 2 items"), `recovery` (the 10k crash reports the 6,173 items its first 12,345 steps touched), `apply` (redo by id, then `NotRedoable` for the same id), `fixtures::a_changed_file_replaces_its_cache_entry` and `clear` in the cache test, the version rows in `smart`, `exif::apple_meta_without_version_flags`, `exif::apple_dates_take_either_offset_form`, `fixtures::movie_dates_prefer_apples_creation_date_over_mvhd` (ffmpeg makes `.mov` and `.mp4` with and without the Apple key; skips with a note when ffmpeg is missing), `control::a_long_temp_dir_falls_back_to_tmp`.
+- New tests: `presets` (duplicate counts up, import refuses then replaces), `settings` in fs (the app's file shape, a bad value), the app's `settings` round trip read back by `NamingSettings::load`, `cli::the_double_extensions_of_the_app_settings_apply` (the binary gives `Show.nfo.TXT` by default and `Show.NFO.TXT` once the app's `settings.toml` lists `nfo.txt`, matching an in-process compose with the same settings), the CLI recovery message ("1 of 2 items"), `recovery` (the 10k crash reports as done exactly the items its first 12,345 plan steps touch), `apply` (redo by id, then `NotRedoable` for the same id), `fixtures::a_changed_file_replaces_its_cache_entry` and `clear` in the cache test, the version rows in `smart`, `exif::apple_meta_without_version_flags`, `exif::apple_dates_take_either_offset_form`, `fixtures::movie_dates_prefer_apples_creation_date_over_mvhd` (ffmpeg makes `.mov` and `.mp4` with and without the Apple key; skips with a note when ffmpeg is missing), `control::a_long_temp_dir_falls_back_to_tmp`.
 
 Not verified:
 
