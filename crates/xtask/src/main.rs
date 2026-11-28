@@ -1,0 +1,73 @@
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
+
+use clap::{Parser, Subcommand};
+use xtask::fixtures::{self, Set};
+
+#[derive(Parser)]
+#[command(about = "NameChanger workspace tasks")]
+struct Cli {
+    #[command(subcommand)]
+    task: Task,
+}
+
+#[derive(Subcommand)]
+enum Task {
+    /// Write the generated fixture trees and their manifests.
+    Fixtures {
+        /// Which set to write; `all` writes every set.
+        #[arg(value_enum, default_value = "all")]
+        set: Which,
+        /// Parent folder of the set trees. Default: `.demo/` in the workspace for demo,
+        /// `$HOME/.cache/namechanger-fixtures/` for correctness and capacity.
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+}
+
+#[derive(Clone, Copy, clap::ValueEnum)]
+enum Which {
+    Correctness,
+    Demo,
+    Capacity,
+    All,
+}
+
+fn main() -> ExitCode {
+    let Task::Fixtures { set, out } = Cli::parse().task;
+    let sets = match set {
+        Which::Correctness => vec![Set::Correctness],
+        Which::Demo => vec![Set::Demo],
+        Which::Capacity => vec![Set::Capacity],
+        Which::All => Set::ALL.to_vec(),
+    };
+    for set in sets {
+        let Some(out) = out.clone().or_else(|| default_out(set)) else {
+            eprintln!("HOME is not set, pass --out");
+            return ExitCode::FAILURE;
+        };
+        match fixtures::generate(set, &out) {
+            Ok(done) => println!(
+                "{:<12} {}  {:>6} entries  {:>6.2} s  {}",
+                set.name(),
+                done.digest,
+                done.entries,
+                done.elapsed.as_secs_f64(),
+                done.root.display()
+            ),
+            Err(error) => {
+                eprintln!("{}: {error}", set.name());
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+fn default_out(set: Set) -> Option<PathBuf> {
+    match set {
+        Set::Demo => Some(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.demo")),
+        Set::Correctness | Set::Capacity => std::env::var_os("HOME")
+            .map(|home| PathBuf::from(home).join(".cache/namechanger-fixtures")),
+    }
+}
