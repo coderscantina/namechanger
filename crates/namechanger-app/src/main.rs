@@ -11,9 +11,11 @@ mod control;
 mod editor;
 mod fields;
 mod file_list;
+mod filters;
 mod i18n;
 mod inspector;
 mod os_open;
+mod presets;
 mod preview;
 mod rule_rows;
 mod settings;
@@ -90,12 +92,14 @@ fn main() -> ExitCode {
         file_list::bind_keys(cx);
         editor::bind_keys(cx);
         workspace::bind_keys(cx);
+        presets::bind_keys(cx);
         cx.bind_keys([KeyBinding::new("cmd-q", Quit, None)]);
         cx.on_action(|_: &Quit, cx| cx.quit());
         cx.set_menus([Menu {
             name: product::NAME.into(),
             items: vec![
                 MenuItem::action("Settings…", workspace::OpenSettings),
+                MenuItem::action("History…", workspace::OpenHistory),
                 MenuItem::separator(),
                 MenuItem::action("Quit", Quit),
             ],

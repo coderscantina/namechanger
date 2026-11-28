@@ -41,7 +41,7 @@ Proposed 2026-11-28, waiting for Mike's rating.
 - The selected row is a gray tint (`selected`) with the text kept strongest; while the list has keyboard focus it also gets a 1 px accent ring.
 - The empty window is one dashed drop target on the surface with a folder icon, one sentence and the primary Open button. Dropping anywhere on the window imports, and a drag over the window shows a 2 px accent ring and the accent tint.
 - Inspector fields: label left in muted 13 px on a 112 px column, value right in the strongest ink; checksums put the value under the label in Geist Mono at 13 px. The file group and checksums always show, the photo, audio and PDF groups only when the file carries one of their fields. Labels show at once with a faint `…` until the value is read.
-- Settings is a sheet over a 45 % black scrim: Appearance, Language and Accent as rows of ghost buttons where the chosen one is the gray tint.
+- Settings is a sheet over a 45 % black scrim: Appearance, Language and Accent as rows of ghost buttons where the chosen one is the strongest ink on the `chosen` gray tint and the others are muted, then Double extensions as removable chips with a field that adds one on Enter.
 
 Rejected:
 
@@ -92,3 +92,17 @@ Proposed 2026-11-28 in milestone 09, waiting for Mike's rating. No variants were
 - **Pick by example.** The selected file's stem as a row of character cells on the surface with a rule border (accent when focused). The selection is the accent tint; drag or shift-arrows select, and the pattern is inferred on release.
 - **Inspector.** Each field row shows a `+` on hover that adds the field as a part at the rule selection.
 
+
+### Presets, history, filters and recovery
+
+Proposed 2026-11-28 in milestone 10, waiting for Mike's rating. No variants were mocked up; these follow the rules above and the `app-design` skill.
+
+- **Presets live in the Rules card header**, as a quiet "Presets" button with a caret left of undo and redo (`⌘P`). It opens a floating card over the rule rows, like the add-rule search: a name field with Save (Replace when the name exists) on top, the presets one line each, an Import button at the bottom. A click applies a preset and marks it with a check; the popover stays open so presets can be compared. Double-click or F2 renames in place (Enter or leaving the field confirms, Escape cancels). Each row's `⋯` menu has Rename, Duplicate, Export and Delete. Delete has no confirm dialog: the popover shows "Deleted "name"" with Undo until it closes. Up and down choose, Enter applies. The folder is read again whenever the popover opens, so presets saved by the CLI show up.
+- **The chosen row in a popover** uses the `chosen` token (`#292e36` dark, `#e3e6eb` light), one step lighter than `overlay` in dark mode and as light as `faint` text allows at AA, because `selected` and `hover` are darker than the overlay there and do not show. The settings sheet's chosen options use it too.
+- **After a Rename the rules stay.** The list shows the new names as the originals, and the Apply bar says "Renamed 65 files. ⌘Z puts the old names back."; its tooltip explains that the New name column now shows what another Rename would do. `⌘Z` undoes the rename on disk and restores the rules it was made with, `⇧⌘Z` redoes it.
+- **History is a sheet** (toolbar clock button, `⌘Y`): applies, undos and redos newest first under day-group rows (Today, Yesterday, a date), one 40 px row each with the time, what happened in words, the state only when it needs attention (Stopped in the warning tone, Interrupted in the danger tone, a quiet "Undone"), and an Undo or Redo button where the journal allows one.
+- **Recovery is a calm sheet at launch** with no close button: what was interrupted, when and how many files, then the two choices in one sentence each. Roll back is the primary button, Finish the secondary, "Decide later" a ghost button on the left. Another apply asks again first.
+- **Filters are chips** in a row under the file list toolbar that shows only while a filter is set: a funnel icon, one chip per condition with its fields inline (Kind with a caret menu of kinds, Size from and to, Name pattern in Geist Mono, Date taken from and to, both days included), each with an `×`, and "Clear all". A field that does not parse turns its chip's border to the danger tone. The toolbar's funnel button opens the menu that adds them and shows the selected tint while any filter is set. The `⌘F` name field stays in the toolbar and gained a clear button.
+- **Import options** are a checked menu on a folder button left of Open: Include subfolders (on by default), Include hidden files, Add folders as rows. Changing one imports the added paths again. They are saved in the settings.
+- **Make unique** is a secondary button left of the conflict button in the Apply bar, shown only while some conflicts are name clashes.
+- **Skipped files** after an undo, redo or recovery are reported in the Apply bar's activity line in the warning tone ("2 files skipped, first: IMG_4821.JPG is gone"), with every one in its tooltip.
