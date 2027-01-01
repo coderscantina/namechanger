@@ -47,7 +47,7 @@ tempfile = "3.27.0"
 # EXIF from JPEG, TIFF-based RAW and HEIF. Pure Rust, one tiny dependency; meta feeds it only the header bytes.
 kamadak-exif = "0.6.2"
 # ID3v2, FLAC, MP4 and Ogg tags. Keeps its default flate2 feature: 0.25.5 does not compile without it.
-lofty = "0.25.5"
+lofty = "0.26.0"
 # Hash parts. RustCrypto, same digest 0.11 as sha2.
 md-5 = "0.11.0"
 sha1 = "0.11.0"
